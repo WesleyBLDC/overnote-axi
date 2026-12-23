@@ -2,7 +2,7 @@
  * The command registry: the single list of commands, their one-line summaries, and a lazy loader
  * for each module. Only the selected command's module (and what it imports) is ever loaded.
  *
- * test/unit/registry.test.ts checks that each module exports a spec with the same name.
+ * test/e2e/surface.test.ts loads each one by its name from the built CLI.
  */
 import type { CommandSpec } from "./command.js";
 
