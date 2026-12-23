@@ -643,7 +643,7 @@ The tests time only the hook `home` and a `read`; the other budgets are targets.
   Fixtures pass every path they hand to the CLI through the same `assertIsolated()` (`test/fixtures/guard.ts`).
 - **Never the real app.** `test/setup.ts` sets `OVERNOTE_AXI_OPEN_CMD=/usr/bin/true` and points `OVERNOTE_APP_PATH` at a nonexistent path, so no test, and no CLI process a test spawns, runs `/usr/bin/open` on a `raycast://` URL or on Overnote.app, either of which would launch the real Overnote helper against the real database.
 - **Keep it small.** One end to end check per command, plus tests for the rules that protect data, agent config, and the machine; no tests of wording or formatting variants.
-- **Built binary** (`test/e2e/`): `lifecycle.test.ts` runs every command of the built CLI against the real `OvernoteHelper`, started headless in a temp dir by `test/fixtures/temp-helper.ts` (skipped when the binary is missing).
+- **Built binary** (`test/e2e/`): `lifecycle.test.ts` runs every command of the built CLI against the real `OvernoteHelper`, started headless in a temp dir by `test/fixtures/temp-helper.ts`.
   `surface.test.ts` covers help, exit codes, a stopped or silent helper, an early closing pipe, and the hook payload.
   `performance.test.ts` times the session hook `home` and a `read` on 1,000 notes.
 - **Write safety** (`test/commands/`): `safety.test.ts` covers stale writes, lossy rewrites, retries, the open note, and `--permanent` on the in-memory fakes of `test/fixtures/fakes.ts`, so it runs without the helper.

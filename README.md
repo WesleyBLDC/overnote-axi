@@ -114,7 +114,7 @@ npm run check       # before a pull request: format, lint, types, skill stalenes
 
 Claude Code sessions opened in this repo format every file they edit with Prettier, worktrees included, through `.claude/hooks/format.sh`.
 
-The integration tests start the real Overnote helper headless in a temp directory when `../overnote/helper/.build/release/OvernoteHelper` exists, and skip otherwise.
+The end to end tests start the real Overnote helper headless in a temp directory, so run `npm run build:helper` in the Overnote checkout first.
 The build records the Overnote commit it bundled (shown by `overnote-axi status`) and writes `dist/THIRD_PARTY_LICENSES.txt` with the license of every bundled package.
 `npm pack` refuses a checkout with uncommitted core changes unless `OVERNOTE_ALLOW_DIRTY=1`.
 See [AGENTS.md](AGENTS.md) for contributor rules and [docs/DESIGN.md](docs/DESIGN.md) for the design.
