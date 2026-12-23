@@ -6,7 +6,8 @@ import type { FlagSpec, PositionalSpec } from "../command.js";
 
 export const NOTE_ARG: PositionalSpec = {
   name: "<note>",
-  description: "Full id, unique id suffix (6+ chars), current, or title:<exact title>",
+  description:
+    "Full id, unique id suffix (6+ chars), current, title:<exact title>, or a link to a note (overnote://note/<id>)",
   required: true,
 };
 

@@ -35,6 +35,7 @@ import type {
   UpdateParams,
   UpdateResult,
 } from "../../src/domain/types.js";
+import { extractNoteLinks } from "../../src/domain/deeplink.js";
 import { createContext, type Context, type ContextOverrides } from "../../src/context.js";
 import { AxiError, axiError } from "../../src/errors.js";
 
@@ -232,10 +233,9 @@ export class FakeReader implements NotesReader {
   }
 
   backlinks(id: NoteId): NoteSummary[] {
-    const pattern = new RegExp(`toggle-notes\\?context=[^)\\s]*${id}`);
     return this.store
       .live()
-      .filter((note) => note.id !== id && pattern.test(decodeURIComponent(note.markdown)))
+      .filter((note) => note.id !== id && extractNoteLinks(note.markdown).some((link) => link.id === id))
       .sort(appOrder())
       .map(summary);
   }
@@ -474,6 +474,7 @@ export function fakeContext(overrides: ContextOverrides = {}, fakes: Fakes = cre
     },
     // No Overnote.app unless a test passes one; starting it brings the fake helper up.
     findApp: () => null,
+    noteLinkOpener: () => "app",
     openApp: async (appPath) => {
       opened.push(appPath);
       fakes.store.helperRunning = true;

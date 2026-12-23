@@ -100,7 +100,7 @@ The CLI never creates the runtime dir or the database.
 - `scripts/build.mjs` runs esbuild with `splitting: true`: the entry `dist/overnote-axi.js` is a few hundred bytes, every command is its own chunk, and `src/markdown/convert.ts` (the only importer of the full core entry, reached only through a dynamic import) pulls Tiptap, ProseMirror, and markdown-it into one chunk of about 500 KB that read commands never load.
 - Light helpers (`fold`, `displayTitle`) come from `@overnote/core/text`, which has no Tiptap import.
 - The published package contains only `dist/`, the skill, `LICENSE`, and `README.md`; `dependencies` stays empty.
-- The build refuses a core that does not export `duplicateContent` (`scripts/overnote-dir.mjs` reads `packages/core/src/index.ts` with comments removed and accepts a declared export, an `export { ... }` list, or an `export * from` a module that exports it (a `./x.js` specifier maps to `x.ts`), keeps regex literals intact while blanking comments, then says which Overnote checkout to update), so `src/markdown/convert.ts` imports it directly.
+- The build refuses a core that does not export `noteLinkTarget`, the newest export this CLI needs (`scripts/overnote-dir.mjs` reads `packages/core/src/index.ts` with comments removed and accepts a declared export, an `export { ... }` list, or an `export * from` a module that exports it (a `./x.js` specifier maps to `x.ts`), keeps regex literals intact while blanking comments, then says which Overnote checkout to update).
 - The build records which core it bundled: `git rev-parse --short HEAD` of the Overnote checkout plus `-dirty` when `packages/core` has uncommitted changes, compiled into `src/build-info.ts` and shown by `status`.
   Outside `prepack`, a dirty core also prints one warning line that names the checkout and suggests `OVERNOTE_DIR`.
   `prepack` builds with `OVERNOTE_REQUIRE_CLEAN=1`, which refuses a dirty core unless `OVERNOTE_ALLOW_DIRTY=1`, and runs the skill check, so a stale or missing `dist/` cannot be packed.
@@ -167,14 +167,16 @@ Every `<note>` argument accepts, in this order:
 1. `current`: the note Overnote last showed (the `currentNoteId` settings row), falling back to the most recently updated live note.
 2. A full 26 character ULID, case-insensitive.
 3. `title:<text>`: the display title equals `<text>` after Overnote's fold (NFKD, marks removed, lowercased); live notes win over trashed ones.
-4. A unique id prefix or suffix of at least 6 characters, case-insensitive.
+4. A link to a note, in either form Overnote writes (core's `noteLinkTarget`): `overnote://note/<id>`, or the older `raycast://extensions/wesleybldc/overnote/toggle-notes?context=...`.
+   An agent usually meets a note as a link, so it can pass the link as it is.
+5. A unique id prefix or suffix of at least 6 characters, case-insensitive.
    Suffixes are the ones to use: a ULID starts with its creation timestamp, so notes made minutes apart share a prefix, while the last characters are random.
 
 ULIDs never contain `u`, so `current` cannot collide with an id.
 Several matches produce `AMBIGUOUS_NOTE` with the total and the candidates as rows; zero produce `NOTE_NOT_FOUND`.
 Messages quote the reference in single quotes; hints follow the failing command: an id shaped reference hints `overnote-axi list` (or `overnote-axi trash` for `recover`), and only an ambiguous fragment or a fragment under 6 characters recommends a suffix; a title hints `search` (with `--trash` for `recover`).
 Reads resolve trashed notes too (and say `state: trashed`); content writes refuse them with `NOTE_TRASHED` and the one message `note '<title>' is in Recently Deleted` (`trashedError` in `src/store/refs.ts`).
-The irreversible `delete --permanent` accepts only a full id (section 6.14).
+The irreversible `delete --permanent` accepts only a full id, or a link, which holds one (section 6.14).
 
 ## 6. Command surface
 
@@ -210,7 +212,7 @@ recent[2]{id,title,updated}:
   01JAC0P5RT,Invoice draft,2026-10-19
   01JAB9V7XN,Trip ideas,2026-10-17
 help[4]:
-  overnote-axi read <id>
+  overnote-axi read <id or overnote://note link>
   overnote-axi search "<text>"
   overnote-axi create --content "<markdown>"
   overnote-axi list (all 42 live notes)
@@ -285,18 +287,22 @@ note:
   updatedAt: 1792543271491
   created: 2026-09-02
   chars: 2310
-  links: "2 out, 1 in"
+  links: "1 out, 1 in"
+outgoing[1]{id,title}:
+  01JA7Q2M1C,Groceries
 markdown:
   # Standup
   - [ ] demo the CLI
   ...
   ... (truncated, showing 1200 of 2475 markdown chars)
-help[1]:
+help[2]:
   overnote-axi read 01JAB3K9QW --full
+  overnote-axi read 01JA7Q2M1C (the notes linked above)
 ```
 
 - Bodies truncate at 1200 code points of markdown unless `--full`, cut at the last line break or else the last space in the final quarter of that window, so a body never ends mid word; the hint appears only when truncated.
 - `chars` is the plain text count (section 4); the truncation line counts markdown, and says so.
+- `outgoing` lists the notes the body links to, with the command that reads them; it is left out when there are none and with `--meta`.
 - Several references print `count: <n> notes` first, then one `note:` block per note, in order.
   When any body was truncated, one hint follows, listing only the truncated ids: `overnote-axi read <id> <id> --full`.
 - A trashed note shows `state: trashed` and `deleted: <date>`.
@@ -312,12 +318,15 @@ outgoing[1]{id,title}:
   01JA7Q2M1C,Groceries
 backlinks[1]{id,title}:
   01JAC0P5RT,Weekly sync
+help[2]:
+  overnote-axi read 01JA7Q2M1C (the notes it links to)
+  overnote-axi read 01JAC0P5RT (the notes linking to it)
 ```
 
-- Outgoing links are Overnote deeplinks found in the markdown (`raycast://extensions/wesleybldc/overnote/toggle-notes?context=...`); a link to a missing note shows `title: (missing)`.
+- Outgoing links are the note links found in the markdown, in either form of section 5; a link to a missing note shows `title: (missing)`.
 - Backlinks are live notes whose markdown links to this note.
-  A LIKE prefilter (`%toggle-notes?context=%<id>%`, with `%`, `_` and `\` escaped) narrows the candidates; it is a table scan, since no index helps a leading wildcard.
-  Each candidate is then confirmed with `extractNoteLinks`, which decodes the context, so a percent encoded link and a hand pasted raw `{"id":...}` both count and a mere mention of the id does not.
+  A LIKE prefilter (`%<id>%`, since every form of link holds the id as it is) narrows the candidates; it is a table scan, since no index helps a leading wildcard.
+  Each candidate is then confirmed with `extractNoteLinks`, so a mere mention of the id does not count.
 - Empty sides print `outgoing: 0 links` and `backlinks: 0 notes link here`; with no links at all, the hint is `overnote-axi link <id> --into <other note>`.
 - A trashed note resolves too and adds `state: trashed` under `note:`.
 
@@ -352,7 +361,7 @@ Shows the Overnote panel on a note or on the last note, in the first way that wo
 
 1. A running helper (Overnote.app or the extension's): `window.show` on the socket, with `{ noteId }` for a note.
 2. An installed Overnote.app (`OVERNOTE_APP_PATH`, else `/Applications/Overnote.app`, else `~/Applications/Overnote.app`): `/usr/bin/open <app>` without a shell, a wait of up to 5 s for its helper to answer, then the same `window.show`; a helper that never answers is `HELPER_NOT_RUNNING`.
-3. Otherwise the Raycast extension's deeplink, `toggle-notes` with `{ id }` for a note or `open-notes` for the last one, through `/usr/bin/open <url>`; a failed opener says to install Overnote.app or enable the extension.
+3. Otherwise the Raycast extension's link, `toggle-notes` with `{ id }` for a note or `open-notes` for the last one, through `/usr/bin/open <url>`; a failed opener says to install Overnote.app or enable the extension.
 
 The last two also start the helper, which is why write errors point here.
 Output: `opened: 01JAB3K9QW Standup` or `opened: Overnote`.
@@ -426,13 +435,15 @@ edited:
 
 ### 6.11 `link <note>`
 
-Without `--into`, prints the note's markdown link, which carries the deeplink once, and writes nothing:
+Without `--into`, prints the note's markdown link, and writes nothing:
 
 ```
 link:
   id: 01JA7Q2M1C
-  markdown: "[Groceries](raycast://extensions/wesleybldc/overnote/toggle-notes?context=%7B%22id%22%3A%2201JA7Q2M1C%22%7D)"
+  markdown: "[Groceries](overnote://note/01JA7Q2M1C)"
 ```
+
+The link is `overnote://note/<id>` when the installed Overnote.app declares the `overnote` URL scheme in its Info.plist (`noteLinkOpener` in `src/config/app.ts`, which honors `OVERNOTE_APP_PATH`; releases up to 0.6.0 do not declare it), else the Raycast extension's `raycast://` form.
 
 With `--into <target>`, appends (or with `--prepend`, inserts below the title line like `update --prepend`) `[<label>](<url>)` to the target as its own paragraph, through the same document level path as `update` (`writeContent` plus `converter.compose`); the confirmation names the target's `title`.
 `--text <label>` overrides the label (default: the linked note's display title, with `[`, `]`, and `\` escaped).
@@ -465,7 +476,7 @@ One `notes.duplicate` call makes the copy; prints the new note like `create`, an
 
 - Default: `notes.delete`, a soft delete into Recently Deleted (the pin is cleared; the app purges after 60 days).
   A note already in the trash is a no-op.
-- `--permanent` accepts only a full 26 character id; a fragment or `title:` reference is a usage error whose message names the resolved full id (its hint is `read <id> --meta`, never the erase itself), and `current` is refused, because the irreversible path must never act on a guess or a fallback.
+- `--permanent` accepts only a full 26 character id, or a link, which holds one; a fragment or `title:` reference is a usage error whose message names the resolved full id (its hint is `read <id> --meta`, never the erase itself), and `current` is refused, because the irreversible path must never act on a guess or a fallback.
   If the note is live it is trashed first; then the CLI re-reads it with `notes.get`, confirms `deletedAt` is set, and calls `notes.permanentlyDelete`.
   The writer maps the protocol 404 to `NOTE_NOT_FOUND` like everywhere else; `delete` itself turns a 404 from `notes.get` into `(no-op; no note with this id exists)` and one from `notes.permanentlyDelete` into `(no-op; already erased)`.
   After the erase it reads the note once more: the helper silently skips a note that left Recently Deleted in between, so a note that still exists is a `HELPER_ERROR`, never a reported erase.
@@ -589,7 +600,7 @@ results[2]{agent,file,change}:
 - Frontmatter: `name: overnote-axi` and a trigger shaped `description` naming the intents (Overnote, Raycast notes, scratchpad, quick note, read, search, append, check off a task, pin, link, delete).
   It stays user invocable, so `/overnote-axi` loads it explicitly.
 - The body says each thing once, with every command in backticks.
-  **Start here** tells the agent to run `overnote-axi` first, lists the home hints, then the `WORKFLOW` steps (`update` and its prepend caveat: `--prepend` goes after the title line, `--top` above it; idempotent `edit`; `--expected-updated-at`; `link`).
+  **Start here** tells the agent to run `overnote-axi` first, lists the home hints, then the `WORKFLOW` steps (what an `overnote://note/<id>` or old `raycast://` link is and to pass it to `read`; `update` and its prepend caveat: `--prepend` goes after the title line, `--top` above it; idempotent `edit`; `--expected-updated-at`; `link`).
   **Commands** holds the command list, the note reference rule (`current` falls back to the newest note; prefer id suffixes, since ULID prefixes are shared timestamps), and the exit codes.
   **Writing clean notes** is the `FORMATTING` list, the agent facing copy of the rules in Overnote's README section of the same name (linked from the skill): title first line, an `As of <Mon DD>.` line refreshed with `edit`, `##` sections, one blank line between blocks, short bullets, no tables or images, and dated sections appended at the end.
   It opens by scoping those rules to notes the agent creates and maintains: in a note the person wrote, the agent follows the existing layout.
@@ -621,7 +632,7 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 - The entry imports nothing but the version; `src/cli.ts`, each command, the runtime wiring, and the core chunk are dynamic imports.
 - `node:sqlite` is loaded through `process.getBuiltinModule` on first use with its ExperimentalWarning muted.
 - One SQLite connection and at most one socket connection per process; both are closed before exit, and the socket is unref'd while idle.
-- The home view's helper probe has a 400 ms budget; an e2e test with a socket that accepts and never replies checks that `home` still finishes within floor + 600 ms.
+- The home view's helper probe has a 400 ms budget; an e2e test with a socket that accepts and never replies checks that `home` still finishes soon.
 - Content writes to the note open in Overnote add the 400 ms verify wait of section 7; writes to other notes do not.
 - Search uses the folded columns the helper maintains, never a full table scan in JavaScript; backlinks are the one SQL table scan (section 6.5).
 
@@ -640,8 +651,11 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
   When the binary is missing the suite skips with a clear message.
 - **Built binary** (`test/e2e/`): spawns `dist/overnote-axi.js` for `--version`, help, a read, and a write against the temp helper, `list` piped into a reader that closes early (exit 0, empty stderr), `home` against a socket that never answers, and the hook payload line count, and checks the timing budget against the `node -e 0` floor.
   The harness (`test/e2e/binary.ts`) builds a private copy with `scripts/build.mjs --outdir <tmp>/dist`, so a concurrent `npm run build` never swaps the bundle under a running test, and every spawned process gets the isolated environment of `test/setup.ts`.
-  `lifecycle.test.ts` runs every command against the temp helper, `surface.test.ts` covers help, usage and data errors, exit codes, empty states, and the helper failure modes, and `performance.test.ts` counts the fastest of seven runs per path, and of seven `node -e 0` runs for the floor, sampled between the path's runs (the hanging socket check in `surface.test.ts` takes its seven floor runs up front), since load from other test workers only ever adds time; `OVERNOTE_AXI_PERF_REPORT=1` prints the measured table.
-- `npm run check` runs the Prettier format check, Oxlint, typecheck, tests, build, and the skill staleness check; lint errors and flaky tests count as failures.
+  `lifecycle.test.ts` runs every command against the temp helper, `surface.test.ts` covers help, usage and data errors, links to notes, exit codes, empty states, and the helper failure modes.
+  `performance.test.ts` checks the budgets of section 10: load only ever adds time, so a path passes as soon as its fastest run is within budget of the fastest `node -e 0` sampled between its runs, and fails when 20 runs never are; on a machine so busy that `node -e 0` itself takes over 30 ms, the budgets grow in proportion.
+  `OVERNOTE_AXI_PERF_REPORT=1` prints the measured table.
+- `npm run check` (`scripts/check.mjs`) runs the Prettier format check, Oxlint, typecheck, the skill staleness check, the build, and the tests side by side, then the timing budgets alone; a step that passes prints one line, and lint errors and flaky tests count as failures.
+  `npm run check:fast` leaves out the build and `test/e2e/`.
 
 ## 12. Module map
 
@@ -661,7 +675,8 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 | `src/output/toon.ts` | Dependency free TOON encoder |
 | `src/output/render.ts` | Lists, details, empty states, text blocks, hints, errors, truncation, formatters |
 | `src/domain/types.ts` | Shared types and the `NotesReader`, `NotesWriter`, `MarkdownConverter` ports |
-| `src/domain/deeplink.ts` | Overnote deeplinks: build, render as markdown, extract, backlink pattern |
+| `src/domain/deeplink.ts` | Links to notes in markdown: render and extract, with core's link grammar |
+| `src/config/app.ts` | The installed Overnote.app, and which form of note link it opens |
 | `src/config/paths.ts` | Support, database, runtime, and socket paths; runtime dir trust check |
 | `src/store/readonly-db.ts` | `NotesReader` over read-only `node:sqlite` |
 | `src/store/refs.ts` | `<note>` parsing and resolution |
@@ -673,6 +688,7 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 | `src/commands/content.ts` | Reading `--content`, `--content -`, `--content-file` |
 | `src/commands/write-flow.ts` | `writeContent`: the shared content write path of section 7 |
 | `src/commands/note-ops.ts` | Shared organize helpers: fresh resolution through the helper, pin positions, one line labels, the no-op token, and keeping `current` after `create` and `duplicate` |
+| `src/commands/outgoing.ts` | The notes a note links to, as `read` and `links` print them |
 | `src/commands/listing.ts` | The paged note table `list` and `trash` share: empty state, past the end state, next page hint |
 | `src/commands/note-columns.ts` | Row titles, pin positions, previews, and `--fields` columns shared by the note listings |
 | `src/commands/*.ts` | One module per command: spec plus `run` |
@@ -681,7 +697,7 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 | `src/integrations/opencode-plugin.ts` | Source of the managed OpenCode plugin |
 | `src/integrations/files.ts` | Atomic, mode keeping writes and safe removals for agent config files |
 | `src/integrations/skill.ts` | Skill generation and install |
-| `scripts/*.mjs` | Overnote checkout link, esbuild bundle, skill build |
+| `scripts/*.mjs` | Overnote checkout link, esbuild bundle, skill build, the checks |
 | `test/fixtures/` | Isolation guard, shared fakes, `runCli`, database builder, temp helper, temp home |
 | `test/` | Unit, store, command, integration, and built binary tests (section 11) |
 

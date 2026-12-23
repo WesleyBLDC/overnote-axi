@@ -5,6 +5,8 @@
  */
 import os from "node:os";
 
+import type { NoteLinkOpener } from "@overnote/core/text";
+
 import type { HelperProbe, MarkdownConverter, NotesReader, NotesWriter, OvernotePaths } from "./domain/types.js";
 import { resolvePaths as resolveDefaultPaths } from "./config/paths.js";
 import { axiError } from "./errors.js";
@@ -46,6 +48,8 @@ export interface Context {
   openUrl(url: string): Promise<void>;
   /** The installed Overnote.app, or null (OVERNOTE_APP_PATH, else /Applications, else ~/Applications). */
   findApp(): string | null;
+  /** What opens the note links this CLI writes, which decides their form (src/config/app.ts). */
+  noteLinkOpener(): NoteLinkOpener;
   /** Launches an app bundle with macOS `open` (no shell). */
   openApp(appPath: string): Promise<void>;
   /** Closes the database and the socket. The CLI calls it after every command. */
@@ -68,6 +72,7 @@ export interface ContextOverrides {
   readStdin?: () => Promise<string | null>;
   openUrl?: (url: string) => Promise<void>;
   findApp?: () => string | null;
+  noteLinkOpener?: () => NoteLinkOpener;
   openApp?: (appPath: string) => Promise<void>;
 }
 
@@ -140,6 +145,7 @@ export function createContext(overrides: ContextOverrides = {}): Context {
     readStdin: overrides.readStdin ?? (() => Promise.resolve(null)),
     openUrl: overrides.openUrl ?? (() => Promise.reject(axiError("internal: no URL opener configured", "UNKNOWN"))),
     findApp: overrides.findApp ?? (() => null),
+    noteLinkOpener: overrides.noteLinkOpener ?? (() => "extension"),
     openApp: overrides.openApp ?? (() => Promise.reject(axiError("internal: no app opener configured", "UNKNOWN"))),
     close() {
       reader?.close();

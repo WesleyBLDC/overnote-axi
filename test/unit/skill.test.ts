@@ -173,7 +173,7 @@ describe("buildSkill", () => {
     expect(installed.replace(/^This copy was installed.*$/m, "")).toBe(
       skill.replace(/^If `command -v overnote-axi` fails.*$/m, ""),
     );
-    expect(installed).toContain("- `overnote-axi read <id>`");
+    expect(installed).toContain("- `overnote-axi read <id or overnote://note link>`");
     expect(installed).toContain("Run `overnote-axi` first");
     expect(installed).toContain("# Overnote notes with overnote-axi");
     expect(installed).toContain("name: overnote-axi");

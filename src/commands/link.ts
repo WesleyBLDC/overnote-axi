@@ -2,12 +2,12 @@
  * `link <note>`. Print a note's markdown link, or insert it with --into through
  * writeContent and converter.compose (never a markdown rewrite of the target).
  */
-import { displayTitle } from "@overnote/core/text";
+import { displayTitle, type NoteLinkOpener } from "@overnote/core/text";
 
 import { shellQuote } from "../args.js";
 import { flagBoolean, flagString, ok, type CommandSpec } from "../command.js";
-import { escapeLinkText, noteDeeplink } from "../domain/deeplink.js";
-import type { Note, NoteId } from "../domain/types.js";
+import { markdownNoteLink } from "../domain/deeplink.js";
+import type { Note } from "../domain/types.js";
 import { AxiError, axiError, validation } from "../errors.js";
 import { renderDetail } from "../output/render.js";
 import { resolveNote } from "../store/refs.js";
@@ -15,13 +15,9 @@ import { noOp } from "./note-ops.js";
 import { NOTE_ARG } from "./shared.js";
 import { planAddition, writeContent } from "./write-flow.js";
 
-/** `[Title](raycast://...)`: the markdown link, which carries the deeplink once. */
-function linkMarkdown(linked: Note, text: string | undefined): string {
-  return `[${escapeLinkText(text ?? displayTitle(linked))}](${noteDeeplink(linked.id)})`;
-}
-
-function linkFields(linked: Note, text: string | undefined): { id: NoteId; markdown: string } {
-  return { id: linked.id, markdown: linkMarkdown(linked, text) };
+/** `[Title](overnote://note/<id>)`, or the raycast:// form when that is what opens here. */
+function linkMarkdown(linked: Note, text: string | undefined, opener: NoteLinkOpener): string {
+  return markdownNoteLink(text ?? displayTitle(linked), linked.id, opener);
 }
 
 /** The linked note, which writeContent's inspect step always sets before plan runs. */
@@ -38,7 +34,10 @@ export const command: CommandSpec = {
     { name: "text", type: "string", value: "<label>", description: "Link text (default: the linked note's title)" },
     { name: "prepend", type: "boolean", description: "Insert at the start (below the title line) instead of the end" },
   ],
-  notes: ["Links open the note in Overnote through Raycast"],
+  notes: [
+    "The link is overnote://note/<id> when the installed Overnote.app opens such links, else the Raycast extension's raycast:// form",
+    "Either form is itself a <note>, for example for read",
+  ],
   examples: ["overnote-axi link RN7Q3K", "overnote-axi link RN7Q3K --into current"],
   run: async (args, context) => {
     const ref = args.positionals[0]!;
@@ -61,12 +60,15 @@ export const command: CommandSpec = {
       const linked = context
         .reader()
         .snapshot((reader) => resolveNote(reader, ref, { allowTrashed: true, command: "link" }));
-      return ok(renderDetail({ link: linkFields(linked, text) }));
+      return ok(
+        renderDetail({ link: { id: linked.id, markdown: linkMarkdown(linked, text, context.noteLinkOpener()) } }),
+      );
     }
 
     // Inserting resolves the linked note in writeContent's snapshot, so the command sees one
     // database state; it refuses a trashed note, which would be a dead link.
     const mode = prepend ? "prepend" : "append";
+    const opener = context.noteLinkOpener();
     let linked: Note | undefined;
     let targetResolved = false;
     const outcome = await writeContent(context, {
@@ -81,7 +83,7 @@ export const command: CommandSpec = {
         }
         linked = found;
       },
-      plan: (fresh, converter) => planAddition(fresh, converter, linkMarkdown(resolved(linked), text), mode),
+      plan: (fresh, converter) => planAddition(fresh, converter, linkMarkdown(resolved(linked), text, opener), mode),
     }).catch((error: unknown) => {
       // Only the target's resolution names --into, and its hints keep the linked note and the
       // --into flag; a missing linked note keeps its own error.

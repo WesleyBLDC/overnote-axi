@@ -4,10 +4,9 @@
  * load their own Node built-ins lazily.
  */
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import os from "node:os";
-import path from "node:path";
 
+import { findApp, noteLinkOpener } from "./config/app.js";
 import { resolvePaths } from "./config/paths.js";
 import { createContext, type Context, type ContextOverrides } from "./context.js";
 import { axiError } from "./errors.js";
@@ -31,6 +30,7 @@ export function createRuntimeContext(overrides: ContextOverrides = {}): Context 
     readStdin,
     openUrl: (url) => openUrl(url, env),
     findApp: () => findApp(env, home),
+    noteLinkOpener: () => noteLinkOpener(findApp(env, home)),
     openApp: (appPath) => openWith(appPath, env, "could not start Overnote.app"),
     ...overrides,
   });
@@ -42,18 +42,6 @@ export async function readStdin(): Promise<string | null> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   return Buffer.concat(chunks).toString("utf8");
-}
-
-/**
- * The installed Overnote.app: OVERNOTE_APP_PATH when set (test/setup.ts points it nowhere, so no
- * test finds the real app), else /Applications, else ~/Applications; null when none exists.
- */
-export function findApp(env: Readonly<Record<string, string | undefined>>, home: string): string | null {
-  const candidates =
-    env.OVERNOTE_APP_PATH !== undefined
-      ? [env.OVERNOTE_APP_PATH]
-      : ["/Applications/Overnote.app", path.join(home, "Applications", "Overnote.app")];
-  return candidates.find((candidate) => candidate !== "" && existsSync(candidate)) ?? null;
 }
 
 /**
@@ -70,7 +58,7 @@ function openWith(target: string, env: Readonly<Record<string, string | undefine
   });
 }
 
-/** Opens a URL (the Raycast deeplinks) with `/usr/bin/open`. */
+/** Opens a `raycast://` link with `/usr/bin/open`. */
 export function openUrl(url: string, env: Readonly<Record<string, string | undefined>> = process.env): Promise<void> {
   return openWith(url, env, "could not open Overnote (is Raycast installed?)");
 }

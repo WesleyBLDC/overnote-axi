@@ -40,12 +40,23 @@ describe("read", () => {
     const { store } = fake.fakes;
     const other = store.add({ body: "Groceries", pinned: 1000 });
     const note = store.add({ body: "Standup", pinned: 5000 });
-    store.add({ body: `Weekly\n${markdownNoteLink("Standup", note.id)}` });
-    store.notes.get(note.id)!.markdown = `# Standup\n${markdownNoteLink("Groceries", other.id)}`;
+    store.add({ body: `Weekly\n${markdownNoteLink("Standup", note.id, "app")}` });
+    store.notes.get(note.id)!.markdown = `# Standup\n${markdownNoteLink("Groceries", other.id, "app")}`;
     store.notes.get(note.id)!.text = "Standup\nGroceries";
     const fresh = store.notes.get(note.id)!;
     const { out } = await read(fake, note.id, "--format", "text");
-    expect(out).toBe(lines(...meta(fresh, { pinned: 2, links: "1 out, 1 in" }), "text:", "  Standup", "  Groceries"));
+    expect(out).toBe(
+      lines(
+        ...meta(fresh, { pinned: 2, links: "1 out, 1 in" }),
+        "outgoing[1]{id,title}:",
+        `  ${other.id},Groceries`,
+        "text:",
+        "  Standup",
+        "  Groceries",
+        "help[1]:",
+        `  overnote-axi read ${other.id} (the notes linked above)`,
+      ),
+    );
   });
 
   it("truncates long bodies and hints at --full with the other flags kept", async () => {

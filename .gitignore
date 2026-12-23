@@ -4,6 +4,7 @@ coverage/
 .overnote
 *.log
 .DS_Store
+.claude/worktrees/
 
 # Never commit secrets, local env files, or note databases.
 .env

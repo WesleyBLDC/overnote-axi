@@ -65,7 +65,7 @@ export interface SearchHit {
   snippet: string;
 }
 
-/** An Overnote deeplink found in a note's markdown. */
+/** A link to a note found in markdown, in either form (src/domain/deeplink.ts). */
 export interface NoteLink {
   id: NoteId;
   /** The markdown link text, or the empty string for a bare URL. */

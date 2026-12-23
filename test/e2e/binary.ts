@@ -25,6 +25,7 @@ const PATH_VARIABLES = [
   "HOME",
   "XDG_CONFIG_HOME",
   "CODEX_HOME",
+  "OVERNOTE_APP_PATH",
 ] as const;
 
 export interface BuiltBinary {
@@ -129,24 +130,6 @@ export function timeNode(args: readonly string[], env: NodeJS.ProcessEnv): { ms:
   const started = performance.now();
   const result = spawnSync(process.execPath, args, { env, stdio: ["ignore", "ignore", "ignore"] });
   return { ms: performance.now() - started, code: result.status };
-}
-
-/** Runs per timing budget, for the CLI and for the `node -e 0` floor alike (docs/DESIGN.md section 10). */
-export const TIMING_RUNS = 7;
-
-/** The `node -e 0` floor: the fastest of TIMING_RUNS runs. */
-export function nodeFloor(): number {
-  return fastest(TIMING_RUNS, () => timeNode(["-e", "0"], process.env).ms);
-}
-
-/**
- * The fastest of `runs` timings. The minimum is the stable statistic for a startup budget: noise
- * from other test workers only ever adds time, so it is the best estimate of the real cost.
- */
-export function fastest(runs: number, measure: (run: number) => number): number {
-  let best = Number.POSITIVE_INFINITY;
-  for (let run = 0; run < runs; run += 1) best = Math.min(best, measure(run));
-  return best;
 }
 
 /** Output lines without the trailing newline. */

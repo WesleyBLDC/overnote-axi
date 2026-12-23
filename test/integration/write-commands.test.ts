@@ -7,8 +7,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { noteLink } from "@overnote/core/text";
+
 import type { ContextOverrides } from "../../src/context.js";
-import { noteDeeplink } from "../../src/domain/deeplink.js";
 import type { Note } from "../../src/domain/types.js";
 import { converter } from "../../src/markdown/convert.js";
 import { createRuntimeContext } from "../../src/runtime.js";
@@ -191,10 +192,10 @@ describe.skipIf(!available)(available ? title : `${title} (skipped: ${HELPER_MIS
     await openElsewhere();
 
     const printed = await run(["link", groceries]);
-    expect(printed.out).toContain(noteDeeplink(groceries).slice(0, 40));
+    expect(printed.out).toContain(noteLink(groceries, "extension").slice(0, 40));
 
     expect((await run(["link", groceries, "--into", sync])).code).toBe(0);
-    expect(stored(sync).markdown).toBe(`Weekly sync\n\n[Groceries](${noteDeeplink(groceries)})`);
+    expect(stored(sync).markdown).toBe(`Weekly sync\n\n[Groceries](${noteLink(groceries, "extension")})`);
     expect((await run(["link", groceries, "--into", sync])).out).toContain(
       "(no-op; the note already ends with this link)",
     );

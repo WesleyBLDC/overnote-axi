@@ -18,7 +18,7 @@ const HEADER = ["bin: /opt/overnote-axi/dist/overnote-axi.js", `description: "${
 const UPDATE_HINT = updateHint("/opt/overnote-axi/dist/overnote-axi.js");
 const HINTS = [
   "help[3]:",
-  "  overnote-axi read <id>",
+  "  overnote-axi read <id or overnote://note link>",
   '  overnote-axi search "<text>"',
   '  overnote-axi create --content "<markdown>"',
 ];
@@ -89,7 +89,7 @@ describe("home", () => {
       out.endsWith(
         lines(
           "help[5]:",
-          "  overnote-axi read <id>",
+          "  overnote-axi read <id or overnote://note link>",
           '  overnote-axi search "<text>"',
           '  overnote-axi create --content "<markdown>"',
           "  overnote-axi list --pinned (all 3 pinned notes)",
@@ -216,7 +216,7 @@ describe("home", () => {
         lines(
           "help[4]:",
           "  overnote-axi open",
-          "  overnote-axi read <id>",
+          "  overnote-axi read <id or overnote://note link>",
           '  overnote-axi search "<text>"',
           '  overnote-axi create --content "<markdown>"',
         ),

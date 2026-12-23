@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { markdownNoteLink, noteDeeplink } from "../../src/domain/deeplink.js";
+import { noteLink } from "@overnote/core/text";
+
+import { markdownNoteLink } from "../../src/domain/deeplink.js";
 import { fakeContext, type FakeContext } from "../fixtures/fakes.js";
 import { lines, runCli } from "../fixtures/run-cli.js";
 
@@ -16,14 +18,14 @@ describe("links", () => {
     const { store } = fake.fakes;
     const groceries = store.add({ body: "Groceries" });
     const standup = store.add({ body: "Standup" });
-    const weekly = store.add({ body: `Weekly sync\n${markdownNoteLink("Standup", standup.id)}` });
+    const weekly = store.add({ body: `Weekly sync\n${markdownNoteLink("Standup", standup.id, "app")}` });
     // Links from notes in Recently Deleted are not backlinks.
     store.add({
       body: `Raw\nraycast://extensions/wesleybldc/overnote/toggle-notes?context={"id":"${standup.id}"}`,
       deletedAt: 1,
     });
     store.notes.get(standup.id)!.markdown =
-      `# Standup\n${markdownNoteLink("Groceries", groceries.id)}\n${noteDeeplink(MISSING)}\n${markdownNoteLink("again", groceries.id)}`;
+      `# Standup\n${markdownNoteLink("Groceries", groceries.id, "app")}\n${noteLink(MISSING, "app")}\n${markdownNoteLink("again", groceries.id, "app")}`;
 
     const { code, out } = await links(fake, standup.id);
     expect(code).toBe(0);
@@ -35,8 +37,9 @@ describe("links", () => {
         `  ${MISSING},(missing)`,
         "backlinks[1]{id,title}:",
         `  ${weekly.id},Weekly sync`,
-        "help[1]:",
-        "  overnote-axi read <id>",
+        "help[2]:",
+        `  overnote-axi read ${groceries.id} (the notes it links to)`,
+        `  overnote-axi read ${weekly.id} (the notes linking to it)`,
       ),
     );
   });

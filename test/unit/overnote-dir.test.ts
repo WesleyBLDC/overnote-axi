@@ -27,9 +27,9 @@ function write(file: string, text: string): void {
   writeFileSync(file, text);
 }
 
-/** A fake Overnote checkout whose core exports duplicateContent and whose packages/core is committed. */
+/** A fake Overnote checkout whose core exports noteLinkTarget and whose packages/core is committed. */
 function fakeOvernote(dir: string): void {
-  write(path.join(dir, "packages/core/src/index.ts"), "export function duplicateContent() {}\n");
+  write(path.join(dir, "packages/core/src/index.ts"), "export function noteLinkTarget() {}\n");
   mkdirSync(path.join(dir, "node_modules/@tiptap/core"), { recursive: true });
   write(path.join(dir, ".gitignore"), "node_modules\n");
   git(dir, "init", "-q");
@@ -71,7 +71,7 @@ describe("overnoteDir dirty core warning", () => {
     expect(overnoteDir({ root: dir, env, warn: (line: string) => warnings.push(line) })).toBe(dir);
     expect(warnings).toEqual([]);
 
-    write(path.join(dir, "packages/core/src/index.ts"), "export function duplicateContent() {}\n// edited\n");
+    write(path.join(dir, "packages/core/src/index.ts"), "export function noteLinkTarget() {}\n// edited\n");
     overnoteDir({ root: dir, env, warn: (line: string) => warnings.push(line) });
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain(dir);
@@ -96,7 +96,7 @@ describe("overnoteDir dirty core warning", () => {
 
     expect(() =>
       overnoteDir({ root: dir, env: { OVERNOTE_DIR: dir }, warn: (line: string) => warnings.push(line) }),
-    ).toThrow(/does not export duplicateContent/);
+    ).toThrow(/does not export noteLinkTarget/);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("uncommitted changes");
   });
@@ -106,8 +106,8 @@ describe("exportsName", () => {
   it("counts export * from a .js specifier that names a .ts file", () => {
     const dir = tempDir();
     write(path.join(dir, "index.ts"), "export * from './content.js';\n");
-    write(path.join(dir, "content.ts"), "export function duplicateContent() {}\n");
-    expect(exportsName(path.join(dir, "index.ts"), "duplicateContent")).toBe(true);
+    write(path.join(dir, "content.ts"), "export function noteLinkTarget() {}\n");
+    expect(exportsName(path.join(dir, "index.ts"), "noteLinkTarget")).toBe(true);
   });
 
   it("does not treat a backtick inside a regex literal as a string, in either direction", () => {
@@ -115,20 +115,20 @@ describe("exportsName", () => {
     // A real export after the regex still counts.
     write(
       path.join(dir, "real.ts"),
-      "const tick = /`/;\nexport function duplicateContent() {}\nconst again = /`[a-z]/g;\n",
+      "const tick = /`/;\nexport function noteLinkTarget() {}\nconst again = /`[a-z]/g;\n",
     );
-    expect(exportsName(path.join(dir, "real.ts"), "duplicateContent")).toBe(true);
+    expect(exportsName(path.join(dir, "real.ts"), "noteLinkTarget")).toBe(true);
     // A commented export between two such regexes is not swallowed into a fake string, so it stays a comment.
-    write(path.join(dir, "fake.ts"), "const a = /`/;\n// export function duplicateContent() {}\nconst b = /`/;\n");
-    expect(exportsName(path.join(dir, "fake.ts"), "duplicateContent")).toBe(false);
+    write(path.join(dir, "fake.ts"), "const a = /`/;\n// export function noteLinkTarget() {}\nconst b = /`/;\n");
+    expect(exportsName(path.join(dir, "fake.ts"), "noteLinkTarget")).toBe(false);
   });
 
   it("still ignores exports that only appear in comments", () => {
     const dir = tempDir();
     write(
       path.join(dir, "index.ts"),
-      "// export function duplicateContent() {}\n/* export const duplicateContent = 1 */\n",
+      "// export function noteLinkTarget() {}\n/* export const noteLinkTarget = 1 */\n",
     );
-    expect(exportsName(path.join(dir, "index.ts"), "duplicateContent")).toBe(false);
+    expect(exportsName(path.join(dir, "index.ts"), "noteLinkTarget")).toBe(false);
   });
 });

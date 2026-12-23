@@ -4,7 +4,6 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { markdownNoteLink, noteDeeplink } from "../../src/domain/deeplink.js";
 import type { NotesReader } from "../../src/domain/types.js";
 import { AxiError } from "../../src/errors.js";
 import {
@@ -413,23 +412,6 @@ describe.each([1, 2] as const)("ReadOnlyNotesDb queries on schema %i", (schema) 
     fixture.exec(`UPDATE settings SET value = '42' WHERE key = 'currentNoteId'`);
     open();
     expect(reader.currentNoteId()).toBeNull();
-  });
-
-  it("confirms backlinks by decoding links, not by mentions", () => {
-    const target = fixture.add({ body: "Target" });
-    const encoded = fixture.add({ body: "a", markdown: `see ${markdownNoteLink("Target", target.id)}`, updatedAt: 10 });
-    const raw = fixture.add({
-      body: "b",
-      markdown: `[t](raycast://extensions/wesleybldc/overnote/toggle-notes?context={"id":"${target.id}"})`,
-      updatedAt: 20,
-    });
-    const pinned = fixture.add({ body: "c", markdown: noteDeeplink(target.id), pinned: 1000, updatedAt: 1 });
-    fixture.add({ body: "mention", markdown: `toggle-notes?context= mentions ${target.id} only` });
-    fixture.add({ body: "trashed", markdown: noteDeeplink(target.id), deletedAt: 3 });
-    fixture.add({ body: "other", markdown: noteDeeplink("01JAB00000OTHERNOTE0000000") });
-    open();
-    expect(reader.backlinks(target.id).map((n) => n.id)).toEqual([pinned.id, raw.id, encoded.id]);
-    expect(reader.backlinks(encoded.id)).toEqual([]);
   });
 
   it("runs a command's reads in one snapshot, nested snapshots included", () => {

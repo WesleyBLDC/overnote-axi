@@ -4,8 +4,9 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { noteLink } from "@overnote/core/text";
+
 import { OPEN_NOTE_WARNING, VERIFY_DELAY_MS } from "../../src/commands/write-flow.js";
-import { noteDeeplink } from "../../src/domain/deeplink.js";
 import { axiError } from "../../src/errors.js";
 import { converter } from "../../src/markdown/convert.js";
 import { assertIsolated } from "../fixtures/guard.js";
@@ -635,7 +636,7 @@ describe("link", () => {
     const note = h.seed("# Groceries [weekly]");
     const { code, out } = await h.run(["link", note.id]);
     expect(code).toBe(0);
-    const url = noteDeeplink(note.id);
+    const url = noteLink(note.id, "app");
     expect(splitLines(out)).toEqual([
       "link:",
       `  id: ${note.id}`,
@@ -649,7 +650,7 @@ describe("link", () => {
     const target = h.seed("Weekly sync");
     const { code, out } = await h.run(["link", linked.id, "--into", target.id]);
     expect(code).toBe(0);
-    expect(h.stored(target.id).markdown).toBe(`Weekly sync\n\n[Groceries](${noteDeeplink(linked.id)})`);
+    expect(h.stored(target.id).markdown).toBe(`Weekly sync\n\n[Groceries](${noteLink(linked.id, "app")})`);
     expect(out).toContain(`  into: ${target.id}\n  title: Weekly sync\n  at: end\n`);
 
     const again = await h.run(["link", linked.id, "--into", target.id]);
@@ -661,7 +662,7 @@ describe("link", () => {
     const linked = h.seed("Groceries");
     const target = h.seed("Weekly sync");
     await h.run(["link", linked.id, "--into", target.id, "--prepend", "--text", "the list"]);
-    expect(h.stored(target.id).markdown).toBe(`Weekly sync\n\n[the list](${noteDeeplink(linked.id)})`);
+    expect(h.stored(target.id).markdown).toBe(`Weekly sync\n\n[the list](${noteLink(linked.id, "app")})`);
   });
 
   it("refuses a self link, --prepend without --into, and a missing target", async () => {
