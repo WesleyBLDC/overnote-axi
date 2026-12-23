@@ -604,7 +604,7 @@ results[2]{agent,file,change}:
   **Commands** holds the command list, the note reference rule (`current` falls back to the newest note; prefer id suffixes, since ULID prefixes are shared timestamps), and the exit codes.
   **Writing clean notes** is the `FORMATTING` list, the agent facing copy of the rules in Overnote's README section of the same name (linked from the skill): title first line, an `As of <Mon DD>.` line refreshed with `edit`, `##` sections, one blank line between blocks, short bullets, no tables or images, and dated sections appended at the end.
   It opens by scoping those rules to notes the agent creates and maintains: in a note the person wrote, the agent follows the existing layout.
-  **Safety rules** is the single `SAFETY` list: append by default, block scoped `edit`, `--replace` and `delete` only on request, the 60 day Recently Deleted window, `--permanent` only on an explicit request (no hint ever offers it), the open note warning, and no direct database access.
+  **Safety rules** is the single `SAFETY` list: append by default, `--replace` and `delete` only on request, the 60 day Recently Deleted window, `--permanent` only on an explicit request (no hint ever offers it), the open note warning, and no direct database access.
   Besides the generated parts, `skill.ts` holds three hand written sections, each covered by `test/unit/skill.test.ts`:
   - **Examples**: runnable invocations, each checked against a real command and the flags it declares.
   - **Supported markdown**: the subset the Overnote editor stores, including what is lost (tables, images, HTML, toggle lists) and how deep to indent a nested item.

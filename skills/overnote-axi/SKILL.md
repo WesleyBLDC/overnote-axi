@@ -7,13 +7,13 @@ description: "Read, search, create, update, organize, and link Overnote notes (t
 
 # Overnote notes with overnote-axi
 
-overnote-axi reads, searches, creates, updates, organizes, and links notes in Overnote, the floating Markdown notepad for macOS (Overnote.app, or its Raycast extension).
+overnote-axi is the command line for Overnote, the floating Markdown notepad for macOS (Overnote.app, or its Raycast extension).
 Output is compact TOON on stdout; reads work while Overnote is closed, and writes go through the running app.
 If `command -v overnote-axi` fails, run `npm install -g .` in the overnote-axi repository, or run `node <overnote-axi repo>/dist/overnote-axi.js` wherever this skill says `overnote-axi`.
 
 ## Start here
 
-Run `overnote-axi` first: it shows the helper state, note counts, the current note, pinned and recent notes, and its next steps:
+Run `overnote-axi` first: it shows whether Overnote runs, the current, pinned and recent notes, and the next steps:
 
 - `overnote-axi read <id or overnote://note link>`
 - `overnote-axi search "<text>"`
@@ -21,9 +21,9 @@ Run `overnote-axi` first: it shows the helper state, note counts, the current no
 
 Then:
 
-- An `overnote://note/<id>` link, wherever you find it, refers to an Overnote note, and so does the older `raycast://extensions/wesleybldc/overnote/toggle-notes?context=...` form: pass the whole link, in quotes, to `overnote-axi read "<link>"`.
+- An `overnote://note/<id>` link, or the older `raycast://extensions/wesleybldc/overnote/...` form, is a note: pass the whole link, in quotes, to `overnote-axi read "<link>"`.
 - Add to a note with `overnote-axi update <id> --content "<markdown>"`; `--prepend` inserts right after the title line, so the title stays, and `--top` puts the content above the title, which renames the note.
-- Check a task or fix a line with `overnote-axi edit <id> --old "<exact markdown>" --new "<markdown>"`; a retry of a whole line edit that already landed is a no-op.
+- Check a task or fix a line with `overnote-axi edit <id> --old "<exact markdown>" --new "<markdown>"`; only the blocks holding `--old` are rewritten, and a retry that already landed is a no-op.
 - Pass the `updatedAt` that `read` printed as `--expected-updated-at`, so a concurrent edit fails with `STALE_WRITE` instead of being overwritten.
 - Link notes with `overnote-axi link <id> --into <other id>`; `read` lists the notes a note links to under `outgoing`, and `overnote-axi links <id>` adds the notes linking back.
 
@@ -58,29 +58,14 @@ Exit codes: 0 success including no-ops, 1 error, 2 usage error; every error prin
 ## Examples
 
 ```sh
-# Start here: helper state, counts, current, pinned and recent notes
-overnote-axi
-# Find notes by title or text (title matches first)
-overnote-axi search "standup"
-# Read the note open in Overnote (else the newest note), then the whole of a long one by id suffix
-overnote-axi read current
+# The whole of a long note, by id suffix
 overnote-axi read K9QW7Z --full
-# Read the note a link refers to
-overnote-axi read "overnote://note/01JB8ZQ4M6T2X9VW3KD5RN7Q3K"
 # Create a note: the title becomes its first line
 overnote-axi create --title "Trip ideas" --content "As of Oct 20."
-# Append a line (append is the default mode and keeps every existing block)
-overnote-axi update K9QW7Z --content "- [ ] call Sam"
 # Append a dated section written to a file first, such as ## Oct 20: Follow ups
 overnote-axi update K9QW7Z --content-file /tmp/section.md
-# Refresh the As of line under the title
-overnote-axi edit K9QW7Z --old "As of Oct 20." --new "As of Oct 21."
 # Check off a task, guarded by the updatedAt that read printed
 overnote-axi edit K9QW7Z --old "- [ ] call Sam" --new "- [x] call Sam" --expected-updated-at 1792543271491
-# Link one note into another
-overnote-axi link M1CX4P --into K9QW7Z
-# Organize
-overnote-axi pin K9QW7Z
 # Move to Recently Deleted, and bring it back
 overnote-axi delete K9QW7Z
 overnote-axi recover K9QW7Z
@@ -113,16 +98,14 @@ They match [Overnote's guide](https://github.com/WesleyBLDC/overnote/blob/main/d
 - Numbered lists only for steps or order, bullets otherwise, `- [ ]` tasks for things to do.
 - Bold only the few words a reader must see, never whole lines or headings.
 - `inline code` for commands, paths, ids, and keys; a fenced block with a language for anything multi line.
-- Links as `[short label](url)`; reference another note with the link `overnote-axi link <id>` prints instead of copying its text.
+- Links as `[short label](url)`; link to another note instead of copying its text.
 - No tables or images: use a short list of `label: value` bullets.
 - Add updates as a dated section at the end (`## Oct 21: <what changed>`) or fix a line with `edit`; never rewrite a note to add one fact.
 
 ## Safety rules
 
 - Append by default: `update` appends unless told otherwise, and keeps every existing block exactly as stored.
-- `edit` is block scoped: only the blocks containing `--old` are rewritten, so prefer it for checking a task or fixing a line.
 - Use `update --replace` or `delete` only when the user asks for a rewrite or a deletion of that note; `--replace` also needs the `--expected-updated-at` that `read` printed.
-- `LOSSY_REWRITE` means markdown cannot hold part of the note; prefer `update` (append) or a narrower `edit` over `--allow-loss`.
 - `delete` moves a note to Recently Deleted for 60 days and `recover <id>` restores it, so say so when you delete.
 - Pass `--permanent` (`delete --permanent <full id>`, `trash --empty --permanent --expected-count <n>`) only when the user explicitly asked in this conversation to erase notes for good; never infer it from "delete" or "clean up", and no hint ever offers it.
 - A write to the note open in Overnote prints a warning: Overnote merges it with unsaved typing, and an older Overnote that saves over it is reported as `OVERWRITTEN_BY_EDITOR`.
@@ -131,7 +114,7 @@ They match [Overnote's guide](https://github.com/WesleyBLDC/overnote/blob/main/d
 ## Common errors
 
 - `STALE_WRITE`: the note changed since you read it; read it again, then retry with the new `updatedAt`.
-- `LOSSY_REWRITE`: the rewrite would drop content markdown cannot hold; append instead, or narrow `--old`.
+- `LOSSY_REWRITE`: the rewrite would drop content markdown cannot hold; append with `update`, or narrow `--old`, rather than pass `--allow-loss`.
 - `HELPER_NOT_RUNNING`: Overnote is closed or its socket was refused; follow the hint (`overnote-axi open` to start it, or `overnote-axi status` to see why it was refused), then retry the write.
 - `AMBIGUOUS_NOTE` and `AMBIGUOUS_TEXT`: pick a full id from the candidates, or add context to `--old`.
 - `NOTE_TRASHED`: the note is in Recently Deleted; recover it only if the user wants it back.
