@@ -28,9 +28,9 @@ export const NOTE_REF_HELP =
 
 /** The steps after `overnote-axi` itself, in the order an agent usually takes them. */
 export const WORKFLOW: readonly string[] = [
-  'An `overnote://note/<id>` link, wherever you find it, refers to an Overnote note, and so does the older `raycast://extensions/wesleybldc/overnote/toggle-notes?context=...` form: pass the whole link, in quotes, to `overnote-axi read "<link>"`',
+  'An `overnote://note/<id>` link, or the older `raycast://extensions/wesleybldc/overnote/...` form, is a note: pass the whole link, in quotes, to `overnote-axi read "<link>"`',
   'Add to a note with `overnote-axi update <id> --content "<markdown>"`; `--prepend` inserts right after the title line, so the title stays, and `--top` puts the content above the title, which renames the note',
-  'Check a task or fix a line with `overnote-axi edit <id> --old "<exact markdown>" --new "<markdown>"`; a retry of a whole line edit that already landed is a no-op',
+  'Check a task or fix a line with `overnote-axi edit <id> --old "<exact markdown>" --new "<markdown>"`; only the blocks holding `--old` are rewritten, and a retry that already landed is a no-op',
   "Pass the `updatedAt` that `read` printed as `--expected-updated-at`, so a concurrent edit fails with `STALE_WRITE` instead of being overwritten",
   "Link notes with `overnote-axi link <id> --into <other id>`; `read` lists the notes a note links to under `outgoing`, and `overnote-axi links <id>` adds the notes linking back",
 ];
@@ -38,9 +38,7 @@ export const WORKFLOW: readonly string[] = [
 /** One list: every rule about what an agent may write, erase, or touch. */
 export const SAFETY: readonly string[] = [
   "Append by default: `update` appends unless told otherwise, and keeps every existing block exactly as stored",
-  "`edit` is block scoped: only the blocks containing `--old` are rewritten, so prefer it for checking a task or fixing a line",
   "Use `update --replace` or `delete` only when the user asks for a rewrite or a deletion of that note; `--replace` also needs the `--expected-updated-at` that `read` printed",
-  "`LOSSY_REWRITE` means markdown cannot hold part of the note; prefer `update` (append) or a narrower `edit` over `--allow-loss`",
   "`delete` moves a note to Recently Deleted for 60 days and `recover <id>` restores it, so say so when you delete",
   'Pass `--permanent` (`delete --permanent <full id>`, `trash --empty --permanent --expected-count <n>`) only when the user explicitly asked in this conversation to erase notes for good; never infer it from "delete" or "clean up", and no hint ever offers it',
   "A write to the note open in Overnote prints a warning: Overnote merges it with unsaved typing, and an older Overnote that saves over it is reported as `OVERWRITTEN_BY_EDITOR`",
@@ -64,7 +62,7 @@ export const FORMATTING: readonly string[] = [
   "Numbered lists only for steps or order, bullets otherwise, `- [ ]` tasks for things to do",
   "Bold only the few words a reader must see, never whole lines or headings",
   "`inline code` for commands, paths, ids, and keys; a fenced block with a language for anything multi line",
-  "Links as `[short label](url)`; reference another note with the link `overnote-axi link <id>` prints instead of copying its text",
+  "Links as `[short label](url)`; link to another note instead of copying its text",
   "No tables or images: use a short list of `label: value` bullets",
   "Add updates as a dated section at the end (`## Oct 21: <what changed>`) or fix a line with `edit`; never rewrite a note to add one fact",
 ];

@@ -73,33 +73,19 @@ export function repoSkill(): string {
 
 /** Example invocations; they always use the bare name. */
 const EXAMPLES: readonly (readonly [comment: string, line: string])[] = [
-  ["Start here: helper state, counts, current, pinned and recent notes", "overnote-axi"],
-  ["Find notes by title or text (title matches first)", 'overnote-axi search "standup"'],
-  [
-    "Read the note open in Overnote (else the newest note), then the whole of a long one by id suffix",
-    "overnote-axi read current",
-  ],
-  ["", "overnote-axi read K9QW7Z --full"],
-  ["Read the note a link refers to", 'overnote-axi read "overnote://note/01JB8ZQ4M6T2X9VW3KD5RN7Q3K"'],
+  ["The whole of a long note, by id suffix", "overnote-axi read K9QW7Z --full"],
   [
     "Create a note: the title becomes its first line",
     'overnote-axi create --title "Trip ideas" --content "As of Oct 20."',
   ],
   [
-    "Append a line (append is the default mode and keeps every existing block)",
-    'overnote-axi update K9QW7Z --content "- [ ] call Sam"',
-  ],
-  [
     "Append a dated section written to a file first, such as ## Oct 20: Follow ups",
     "overnote-axi update K9QW7Z --content-file /tmp/section.md",
   ],
-  ["Refresh the As of line under the title", 'overnote-axi edit K9QW7Z --old "As of Oct 20." --new "As of Oct 21."'],
   [
     "Check off a task, guarded by the updatedAt that read printed",
     'overnote-axi edit K9QW7Z --old "- [ ] call Sam" --new "- [x] call Sam" --expected-updated-at 1792543271491',
   ],
-  ["Link one note into another", "overnote-axi link M1CX4P --into K9QW7Z"],
-  ["Organize", "overnote-axi pin K9QW7Z"],
   ["Move to Recently Deleted, and bring it back", "overnote-axi delete K9QW7Z"],
   ["", "overnote-axi recover K9QW7Z"],
 ];
@@ -119,7 +105,10 @@ const MARKDOWN_SUBSET: readonly string[] = [
 /** Typed against ErrorCode, so renaming a code fails typecheck instead of leaving a stale name here. */
 const ERRORS = [
   [["STALE_WRITE"], "the note changed since you read it; read it again, then retry with the new `updatedAt`."],
-  [["LOSSY_REWRITE"], "the rewrite would drop content markdown cannot hold; append instead, or narrow `--old`."],
+  [
+    ["LOSSY_REWRITE"],
+    "the rewrite would drop content markdown cannot hold; append with `update`, or narrow `--old`, rather than pass `--allow-loss`.",
+  ],
   [
     ["HELPER_NOT_RUNNING"],
     "Overnote is closed or its socket was refused; follow the hint (`overnote-axi open` to start it, or `overnote-axi status` to see why it was refused), then retry the write.",
@@ -170,13 +159,13 @@ export function buildSkill(input: SkillInput): string {
     "",
     "# Overnote notes with overnote-axi",
     "",
-    "overnote-axi reads, searches, creates, updates, organizes, and links notes in Overnote, the floating Markdown notepad for macOS (Overnote.app, or its Raycast extension).",
+    "overnote-axi is the command line for Overnote, the floating Markdown notepad for macOS (Overnote.app, or its Raycast extension).",
     "Output is compact TOON on stdout; reads work while Overnote is closed, and writes go through the running app.",
     ...invocation,
     "",
     "## Start here",
     "",
-    `Run ${code("overnote-axi")} first: it shows the helper state, note counts, the current note, pinned and recent notes, and its next steps:`,
+    `Run ${code("overnote-axi")} first: it shows whether Overnote runs, the current, pinned and recent notes, and the next steps:`,
     "",
     ...bullets(input.homeHints.map(code)),
     "",

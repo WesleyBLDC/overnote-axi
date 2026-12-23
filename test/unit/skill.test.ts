@@ -119,7 +119,7 @@ describe("buildSkill", () => {
 
   it("states the write safety rules", () => {
     expect(skill).toMatch(/Append by default/);
-    expect(skill).toMatch(/`edit` is block scoped/);
+    expect(skill).toMatch(/only the blocks holding `--old` are rewritten/);
     expect(skill).toMatch(/`update --replace` or `delete` only when the user asks/);
     expect(skill).toMatch(/`--permanent`.*only when the user explicitly asked in this conversation/);
     expect(skill).toMatch(/`recover <id>` restores it/);
@@ -133,7 +133,7 @@ describe("buildSkill", () => {
   it("gives every example a real command and flags it declares", async () => {
     const block = skill.slice(skill.indexOf("```sh\n") + 6, skill.indexOf("```", skill.indexOf("```sh\n") + 6));
     const lines = block.split("\n").filter((line) => line.startsWith("overnote-axi"));
-    expect(lines.length).toBeGreaterThan(8);
+    expect(lines.length).toBeGreaterThan(4);
     for (const line of lines) {
       const [, name = "home", ...rest] = line.split(" ");
       const entry = COMMANDS.find((candidate) => candidate.name === name);
@@ -177,7 +177,7 @@ describe("buildSkill", () => {
     expect(installed).toContain("Run `overnote-axi` first");
     expect(installed).toContain("# Overnote notes with overnote-axi");
     expect(installed).toContain("name: overnote-axi");
-    expect(installed).toContain("overnote-axi reads, searches, creates");
+    expect(installed).toContain("overnote-axi is the command line for Overnote");
   });
 });
 
