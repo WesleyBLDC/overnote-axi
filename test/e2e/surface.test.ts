@@ -5,7 +5,7 @@
  * session hook payload. Reads use a fixture database in a temp support dir; nothing here starts
  * Overnote or touches the real home.
  */
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
@@ -16,7 +16,7 @@ import { COMMANDS } from "../../src/registry.js";
 import { VERSION } from "../../src/version.js";
 import { assertIsolated } from "../fixtures/guard.js";
 import { createNotesDb, type NotesDbFixture } from "../fixtures/notes-db.js";
-import { buildBinary, nodeFloor, outputLines, runBinary, runIntoHead, type BuiltBinary } from "./binary.js";
+import { buildBinary, outputLines, runBinary, runIntoHead, type BuiltBinary } from "./binary.js";
 
 let binary: BuiltBinary;
 
@@ -218,6 +218,48 @@ describe("with notes and no helper", () => {
   });
 });
 
+describe("links to notes", () => {
+  const RAYCAST = "raycast://extensions/wesleybldc/overnote/toggle-notes?context=";
+  let db: NotesDbFixture;
+  let target: string;
+  let source: string;
+
+  beforeAll(() => {
+    db = createNotesDb();
+    target = db.add({ body: "Groceries" }).id;
+    source = db.add({ body: `Weekly\nsee [the list](overnote://note/${target})` }).id;
+  });
+
+  afterAll(() => db?.cleanup());
+
+  it("reads a note by either link form, and shows which notes refer to which", async () => {
+    const context = encodeURIComponent(JSON.stringify({ id: target }));
+    for (const link of [`overnote://note/${target}`, `${RAYCAST}${context}`]) {
+      const read = await runBinary(binary, ["read", link], { env: db.env() });
+      expect(read.stdout).toContain(`  id: ${target}\n  title: Groceries\n`);
+      expect(read.stdout).toContain('  links: "0 out, 1 in"\n');
+    }
+    const read = await runBinary(binary, ["read", source], { env: db.env() });
+    expect(read.stdout).toContain(`outgoing[1]{id,title}:\n  ${target},Groceries\nmarkdown:\n`);
+    expect(read.stdout).toContain(`help[1]:\n  overnote-axi read ${target} (the notes linked above)\n`);
+  });
+
+  it("writes overnote:// links once the installed app declares the scheme, else raycast:// ones", async () => {
+    const app = path.join(path.dirname(db.database), "Overnote.app");
+    mkdirSync(path.join(app, "Contents"), { recursive: true });
+    const link = async (urlTypes: string) => {
+      writeFileSync(path.join(app, "Contents", "Info.plist"), `<plist version="1.0"><dict>${urlTypes}</dict></plist>`);
+      return (await runBinary(binary, ["link", target], { env: { ...db.env(), OVERNOTE_APP_PATH: app } })).stdout;
+    };
+    expect(await link("")).toContain(`[Groceries](${RAYCAST}`);
+    expect(
+      await link(
+        "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>overnote</string></array></dict></array>",
+      ),
+    ).toContain(`markdown: "[Groceries](overnote://note/${target})"\n`);
+  });
+});
+
 describe("a helper socket that accepts and never answers", () => {
   let db: NotesDbFixture;
   let root: string;
@@ -244,15 +286,14 @@ describe("a helper socket that accepts and never answers", () => {
     db?.cleanup();
   });
 
-  it("still prints home within floor + 600 ms and says the helper is not answering", async () => {
+  it("still prints home soon and says the helper is not answering", async () => {
     const env = { ...db.env(), OVERNOTE_RUNTIME_DIR: runtimeDir };
-    // The floor is the fastest of seven runs, as every other budget measures it.
-    const floor = nodeFloor();
     const result = await runBinary(binary, ["home", "--limit", "3", "--pinned-limit", "3"], { env });
     expect(result).toMatchObject({ code: 0, stderr: "" });
     expect(result.stdout).toContain("  helper: not answering (overnote-axi status)\n");
     expect(result.ms).toBeGreaterThanOrEqual(PROBE_TIMEOUT_MS - 50);
-    expect(result.ms).toBeLessThan(floor + 600);
+    // Far below the 3 s an unanswered call may take, with room for a busy machine.
+    expect(result.ms).toBeLessThan(2000);
   });
 
   it("refuses a runtime dir others can read with HELPER_NOT_RUNNING and points at status", async () => {

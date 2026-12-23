@@ -6,7 +6,8 @@
  * 1. `current`: the note Overnote last showed.
  * 2. A full 26 char ULID (case-insensitive).
  * 3. `title:<text>`: the display title equals <text> after folding.
- * 4. A unique id prefix or suffix of at least 6 characters (suffixes are what to recommend:
+ * 4. A link to a note: `overnote://note/<id>` or the older `raycast://` form (core's noteLinkTarget).
+ * 5. A unique id prefix or suffix of at least 6 characters (suffixes are what to recommend:
  *    ULID prefixes are creation timestamps that nearby notes share).
  *
  * Resolution failures are AxiErrors: NOTE_NOT_FOUND, AMBIGUOUS_NOTE (the total, up to 5
@@ -14,7 +15,7 @@
  * NOTE_TRASHED when `allowTrashed` is false. Messages quote references in single quotes, which
  * TOON prints unescaped; hints quote them for the shell.
  */
-import { displayTitle } from "@overnote/core/text";
+import { displayTitle, noteLinkTarget } from "@overnote/core/text";
 
 import { shellQuote } from "../args.js";
 import type { Note, NoteRef, NoteSummary, NotesReader, Page, ResolveOptions } from "../domain/types.js";
@@ -73,6 +74,8 @@ export function parseRef(raw: string, options?: Pick<ResolveOptions, "command">)
       throw validation("title: needs the note's title after it", ["overnote-axi read title:<exact title>"]);
     return { kind: "title", title };
   }
+  const linked = noteLinkTarget(value);
+  if (linked !== null) return { kind: "id", id: linked };
   if (value.length >= MIN_FRAGMENT_LENGTH && value.length < 26 && ID_CHARS.test(value)) {
     return { kind: "fragment", fragment: value.toUpperCase() };
   }

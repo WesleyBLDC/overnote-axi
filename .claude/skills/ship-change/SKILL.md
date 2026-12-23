@@ -16,14 +16,11 @@ description: Take an overnote-axi change from a branch to a merged pull request 
    - `docs/architecture/system-design.md` when where the CLI sits in the Overnote system changes; the Overnote repository holds the source of truth.
    - `AGENTS.md` when a rule changes or stops matching the code.
    - Never hand edit `skills/overnote-axi/SKILL.md`: change `src/integrations/skill.ts` or `src/guidance.ts` and run `npm run build:skill`.
-4. `npm run check` must end with `SKILL.md is up to date`.
+4. Use `npm run check:fast` while you work; `npm run check` must end with `all checks passed` before you publish.
    It builds against the Overnote checkout behind `.overnote`; set `OVERNOTE_DIR` to a clean checkout when the sibling `overnote` has local changes.
    Treat flaky or failing tests as defects.
 5. Commit as `WesleyBLDC <WesleyBLDC@users.noreply.github.com>`, with no co-author trailer.
-6. Publish the branch, then open the PR in a separate command: `gh-axi pr create -R WesleyBLDC/overnote-axi --title "Area: summary" --body-file <file>`.
-   Doing both in one command, or passing a base flag, trips the lead guard.
-   The guard also matches words in heredoc text, so write file contents with the editor tools rather than shell heredocs when they mention branch rules.
-   The clean-room guard blocks any command whose text names the Raycast extension's old support folder, even a doc example being replaced; make that edit with the Edit tool instead.
+6. Publish the branch, then open the PR: `gh-axi pr create -R WesleyBLDC/overnote-axi --title "Area: summary" --body-file <file>`.
 7. Merge: `gh-axi pr merge <n> -R WesleyBLDC/overnote-axi --squash --delete-branch --subject "<PR title> (#<n>)" --body "<one paragraph summary>"`.
    Always pass `--subject` and `--body`: GitHub's generated squash message appends a `Co-authored-by` trailer, which the maintainer's rules forbid.
    "Base branch was modified" means another PR just merged; wait a few seconds and run it again.

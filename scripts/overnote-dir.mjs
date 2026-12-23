@@ -121,10 +121,10 @@ export function overnoteDir({ root = repoRoot, env = process.env, warn = console
         "Set OVERNOTE_DIR to a clean checkout to avoid that.",
     );
   }
-  if (!exportsName(core, "duplicateContent")) {
+  if (!exportsName(core, "noteLinkTarget")) {
     throw new Error(
-      `The Overnote core at ${dir} does not export duplicateContent (packages/core/src/index.ts). ` +
-        "overnote-axi needs Overnote protocol v3.0 or newer: update that checkout to a commit that has it, or set OVERNOTE_DIR.",
+      `The Overnote core at ${dir} does not export noteLinkTarget (packages/core/src/index.ts). ` +
+        "Update that checkout to a commit that has it (overnote://note links), or set OVERNOTE_DIR.",
     );
   }
   if (!existsSync(path.join(dir, "node_modules", "@tiptap", "core"))) {

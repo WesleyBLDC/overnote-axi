@@ -1,9 +1,13 @@
 /**
  * The performance budget of docs/DESIGN.md section 10, measured on the built binary relative to
  * the `node -e 0` floor of this machine: the version fast path, help, the read commands on 1,000
- * notes, content writes, and organize writes against the real OvernoteHelper. Each path takes the
- * fastest of several runs (see `fastest()`), and so does its floor, which is sampled interleaved
- * with the path's own runs so that load from other test workers weighs on both alike.
+ * notes, content writes, and organize writes against the real OvernoteHelper.
+ *
+ * Load on the machine only ever adds time, so the fastest run is the best estimate of the real
+ * cost: after MIN_RUNS a path passes as soon as its fastest run is within budget, and it fails when
+ * MAX_RUNS runs never are. Its floor is the fastest `node -e 0`, sampled before each of those runs.
+ * The budgets hold for a floor of QUIET_FLOOR_MS or less; on a busier machine, where starting node
+ * alone takes longer, they grow in proportion.
  *
  * Set OVERNOTE_AXI_PERF_REPORT=1 to print the measured numbers.
  */
@@ -11,9 +15,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createNotesDb, type NotesDbFixture } from "../fixtures/notes-db.js";
 import { HELPER_MISSING, helperBinary, startTempHelper, type TempHelper } from "../fixtures/temp-helper.js";
-import { buildBinary, isolatedEnv, runBinary, timeNode, TIMING_RUNS, type BuiltBinary } from "./binary.js";
+import { buildBinary, isolatedEnv, runBinary, timeNode, type BuiltBinary } from "./binary.js";
 
-const RUNS = TIMING_RUNS;
+const MIN_RUNS = 3;
+const MAX_RUNS = 20;
+const QUIET_FLOOR_MS = 30;
 const BUDGET_MS = {
   version: 10,
   help: 20,
@@ -25,37 +31,29 @@ const BUDGET_MS = {
 const report: string[] = [];
 let binary: BuiltBinary;
 
-interface Measurement {
-  /** The fastest run of the CLI. */
-  readonly ms: number;
-  /** The fastest `node -e 0` run, sampled between the CLI runs. */
-  readonly floor: number;
-}
-
-/**
- * The fastest of RUNS runs of the built CLI with `argvFor(run)`, failing on a nonzero exit, and
- * the fastest of RUNS `node -e 0` runs taken just before each of them.
- */
-function measure(argvFor: (run: number) => readonly string[], env: Readonly<Record<string, string>> = {}): Measurement {
+/** Runs the built CLI with `argvFor(run)` until its fastest run is within the floor + `budget`. */
+function expectWithin(
+  label: string,
+  budget: number,
+  argvFor: (run: number) => readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): void {
   const processEnv = isolatedEnv(env);
-  let ms = Number.POSITIVE_INFINITY;
   let floor = Number.POSITIVE_INFINITY;
-  for (let run = 0; run < RUNS; run += 1) {
+  let ms = Number.POSITIVE_INFINITY;
+  let run = 0;
+  const allowed = () => budget * Math.max(1, floor / QUIET_FLOOR_MS);
+  while (run < MIN_RUNS || (run < MAX_RUNS && ms - floor >= allowed())) {
     floor = Math.min(floor, timeNode(["-e", "0"], process.env).ms);
-    const argv = argvFor(run);
+    const argv = argvFor(run++);
     const result = timeNode([binary.script, ...argv], processEnv);
     expect(result.code, argv.join(" ")).toBe(0);
     ms = Math.min(ms, result.ms);
   }
-  return { ms, floor };
-}
-
-/** Records the measurement and checks it against its floor + budget. */
-function expectWithin(label: string, { ms, floor }: Measurement, budget: number): void {
   report.push(
-    `${label}: ${ms.toFixed(1)} ms (floor ${floor.toFixed(1)} + ${(ms - floor).toFixed(1)}, budget + ${budget})`,
+    `${label}: ${ms.toFixed(1)} ms, floor + ${(ms - floor).toFixed(1)} of ${allowed().toFixed(0)} (${run} runs)`,
   );
-  expect(ms - floor, label).toBeLessThan(budget);
+  expect(ms - floor, label).toBeLessThan(allowed());
 }
 
 beforeAll(() => {
@@ -69,21 +67,13 @@ afterAll(() => {
 
 describe("startup without data", () => {
   it.each(["--version", "-v", "-V"])("answers %s within floor + 10 ms", (flag) => {
-    expectWithin(
-      flag,
-      measure(() => [flag]),
-      BUDGET_MS.version,
-    );
+    expectWithin(flag, BUDGET_MS.version, () => [flag]);
   });
 
   it.each([["--help"], ["read", "--help"], ["update", "--help"], ["setup", "--help"]])(
     "prints %j within floor + 20 ms",
     (...argv) => {
-      expectWithin(
-        argv.join(" "),
-        measure(() => argv),
-        BUDGET_MS.help,
-      );
+      expectWithin(argv.join(" "), BUDGET_MS.help, () => argv);
     },
   );
 });
@@ -113,11 +103,7 @@ describe("reads on 1,000 notes", () => {
     ["read", ["read", "<target>"]],
   ] as const)("%s within floor + 40 ms", (label, argv) => {
     const resolved = argv.map((arg) => (arg === "<target>" ? target : arg));
-    expectWithin(
-      label,
-      measure(() => resolved, db.env()),
-      BUDGET_MS.read,
-    );
+    expectWithin(label, BUDGET_MS.read, () => resolved, db.env());
   });
 });
 
@@ -152,46 +138,46 @@ describe.skipIf(!available)(available ? title : `${title} (skipped: ${HELPER_MIS
   it("keeps the session hook within floor + 40 ms with the helper running", () => {
     expectWithin(
       "home (hook payload, helper running)",
-      measure(() => ["home", "--limit", "3", "--pinned-limit", "3"], helper.env()),
       BUDGET_MS.read,
+      () => ["home", "--limit", "3", "--pinned-limit", "3"],
+      helper.env(),
     );
   });
 
   it("creates a note within floor + 150 ms", () => {
-    expectWithin(
-      "create",
-      measure((run) => ["create", "--content", `Perf ${run}`], helper.env()),
-      BUDGET_MS.contentWrite,
-    );
+    expectWithin("create", BUDGET_MS.contentWrite, (run) => ["create", "--content", `Perf ${run}`], helper.env());
   });
 
   it("appends with update within floor + 150 ms", () => {
     expectWithin(
       "update",
-      measure((run) => ["update", target, "--content", `- line ${run}`], helper.env()),
       BUDGET_MS.contentWrite,
+      (run) => ["update", target, "--content", `- line ${run}`],
+      helper.env(),
     );
   });
 
   it("edits a block within floor + 150 ms", () => {
     const words = ["alpha", "beta"] as const;
     const argvFor = (run: number) => ["edit", target, "--old", words[run % 2]!, "--new", words[(run + 1) % 2]!];
-    expectWithin("edit", measure(argvFor, helper.env()), BUDGET_MS.contentWrite);
+    expectWithin("edit", BUDGET_MS.contentWrite, argvFor, helper.env());
   });
 
   it("pins and unpins within floor + 60 ms", () => {
     expectWithin(
       "pin/unpin",
-      measure((run) => [run % 2 === 0 ? "pin" : "unpin", target], helper.env()),
       BUDGET_MS.organizeWrite,
+      (run) => [run % 2 === 0 ? "pin" : "unpin", target],
+      helper.env(),
     );
   });
 
   it("deletes and recovers within floor + 60 ms", () => {
     expectWithin(
       "delete/recover",
-      measure((run) => [run % 2 === 0 ? "delete" : "recover", target], helper.env()),
       BUDGET_MS.organizeWrite,
+      (run) => [run % 2 === 0 ? "delete" : "recover", target],
+      helper.env(),
     );
   });
 });

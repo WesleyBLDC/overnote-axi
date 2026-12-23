@@ -5,7 +5,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { markdownNoteLink, noteDeeplink } from "../../src/domain/deeplink.js";
+import { noteLink } from "@overnote/core/text";
+
+import { markdownNoteLink } from "../../src/domain/deeplink.js";
 import { isoDate } from "../../src/output/render.js";
 import { createRuntimeContext } from "../../src/runtime.js";
 import { createNotesDb, type NotesDbFixture } from "../fixtures/notes-db.js";
@@ -55,13 +57,13 @@ describe("read commands over SQLite", () => {
 
   it("counts and lists backlinks however the link was encoded, and outgoing links in order", async () => {
     const target = db.add({ body: "Target" });
-    const encoded = db.add({ body: `Encoded\n${markdownNoteLink("Target", target.id)}` });
+    const encoded = db.add({ body: `Encoded\n${markdownNoteLink("Target", target.id, "app")}` });
     const raw = db.add({
       body: `Raw\nraycast://extensions/wesleybldc/overnote/toggle-notes?context={"id":"${target.id}"}`,
     });
     // A mere mention of the id is not a link.
     db.add({ body: `Mention ${target.id}` });
-    db.add({ body: `Gone ${noteDeeplink(target.id)}`, deletedAt: db.now() });
+    db.add({ body: `Gone ${noteLink(target.id, "app")}`, deletedAt: db.now() });
 
     const read = await run("read", target.id, "--meta");
     expect(read.out).toContain('  links: "0 out, 2 in"\n');
@@ -75,7 +77,7 @@ describe("read commands over SQLite", () => {
         `  ${raw.id},Raw`,
         `  ${encoded.id},Encoded`,
         "help[1]:",
-        "  overnote-axi read <id>",
+        `  overnote-axi read ${raw.id} ${encoded.id} (the notes linking to it)`,
       ),
     );
     expect((await run("links", encoded.id)).out).toContain(`outgoing[1]{id,title}:\n  ${target.id},Target\n`);

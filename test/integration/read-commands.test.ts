@@ -71,7 +71,7 @@ describe.skipIf(!available)(available ? title : `${title} (skipped: ${HELPER_MIS
     await new Promise((resolve) => setTimeout(resolve, 5));
     const standup = await helper.call(
       "notes.create",
-      content(`Standup\n${markdownNoteLink("Groceries", groceries.id)}`),
+      content(`Standup\n${markdownNoteLink("Groceries", groceries.id, "app")}`),
     );
 
     const home = await run("home");
@@ -89,7 +89,7 @@ describe.skipIf(!available)(available ? title : `${title} (skipped: ${HELPER_MIS
     const read = await run("read", "current");
     expect(read.out).toContain(`  id: ${standup.id}\n  title: Standup\n  state: live\n`);
     expect(read.out).toContain('  links: "1 out, 0 in"\n');
-    expect(read.out).toContain(`markdown:\n  Standup\n  ${markdownNoteLink("Groceries", groceries.id)}\n`);
+    expect(read.out).toContain(`markdown:\n  Standup\n  ${markdownNoteLink("Groceries", groceries.id, "app")}\n`);
 
     const links = await run("links", groceries.id);
     expect(links.out).toContain(`backlinks[1]{id,title}:\n  ${standup.id},Standup\n`);

@@ -48,13 +48,13 @@ Both paths give an agent the same knowledge; you need only one.
 | `home` | Dashboard: helper state, counts, pinned and recent notes (the default) |
 | `list` | List live notes, pinned first, or only pinned ones |
 | `search` | Find notes whose title or text contains a query |
-| `read` | Show one or more notes as markdown |
+| `read` | Show one or more notes as markdown, with the notes they link to |
 | `links` | Show the notes a note links to and the notes linking back |
 | `status` | Helper, database and path diagnostics |
 | `create` | Create a note from markdown |
 | `update` | Append (default), prepend below the title, add on top (`--top`), or replace a note's markdown |
 | `edit` | Replace exact text inside a note |
-| `link` | Print a note's markdown link, or insert it into another note |
+| `link` | Print a note's markdown link (`overnote://note/<id>` when the installed `Overnote.app` opens such links, else the Raycast form), or insert it into another note |
 | `pin` | Pin a note to the end of the pinned list |
 | `unpin` | Unpin a note |
 | `move` | Move a pinned note up or down the pinned list |
@@ -72,6 +72,7 @@ A `<note>` argument is one of:
 - `current`: the note open in Overnote, or the newest note when none is open;
 - a full 26 character id;
 - `title:<exact title>`;
+- a link to a note: `overnote://note/<id>`, or the older `raycast://extensions/wesleybldc/overnote/...` form;
 - a unique id fragment of at least 6 characters.
 
 Prefer the last 6 characters of an id: ids start with their creation time, so notes made close together share a prefix.
@@ -81,6 +82,7 @@ Prefer the last 6 characters of an id: ids start with their creation time, so no
 ```console
 overnote-axi                                   # helper state, counts, pinned and recent notes
 overnote-axi read current                      # the note open in Overnote
+overnote-axi read "overnote://note/<id>"       # the note a link refers to
 overnote-axi search "standup"                  # title matches first
 overnote-axi update K9QW7Z --content "- [ ] call Sam"
 overnote-axi edit K9QW7Z --old "- [ ] call Sam" --new "- [x] call Sam"
@@ -107,7 +109,8 @@ npm run typecheck
 npm run build       # dist/overnote-axi.js plus lazily loaded chunks
 npm run format      # Prettier, the whole repo (Markdown excluded)
 npm run lint        # Oxlint, correctness rules
-npm run check       # format check, lint, all of the above, plus the skill staleness check
+npm run check:fast  # the everyday loop: format, lint, types, skill staleness, and all but the built binary tests
+npm run check       # everything, before a pull request: also the build, the built binary, and the timing budgets
 ```
 
 Claude Code sessions opened in this repo format every file they edit with Prettier, through the hook in `.claude/settings.json`.

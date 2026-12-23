@@ -13,9 +13,9 @@
  *   them opens: Overnote's schema changes so far are additive, and its own read-only fallback
  *   checks no version either.
  * - `snapshot()` wraps one command's reads in a deferred read transaction (one WAL snapshot).
- * - `backlinks()` uses LIKE only as a prefilter (`%toggle-notes?context=%<id>%`, with `%`, `_`
- *   and `\` escaped); it scans the table (no index helps a leading wildcard), then confirms each
- *   candidate with extractNoteLinks, which decodes the context, so differently encoded links match.
+ * - `backlinks()` uses LIKE only as a prefilter (`%<id>%`: every form of link holds the id as is);
+ *   it scans the table (no index helps a leading wildcard), then confirms each candidate with
+ *   extractNoteLinks, so a mere mention of the id does not count.
  */
 import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
@@ -23,7 +23,7 @@ import path from "node:path";
 import { displayTitle, fold } from "@overnote/core/text";
 
 import { shellQuote } from "../args.js";
-import { backlinkLikePattern, escapeLike, extractNoteLinks } from "../domain/deeplink.js";
+import { extractNoteLinks } from "../domain/deeplink.js";
 import type {
   ListOrder,
   ListQuery,
@@ -276,9 +276,14 @@ function bounds(limit: number, offset = 0): [number, number] {
   return [Math.max(0, Math.trunc(limit)), Math.max(0, Math.trunc(offset))];
 }
 
-/** A LIKE pattern for the folded query as a literal substring. */
-function substringPattern(folded: string): string {
-  return `%${escapeLike(folded)}%`;
+/** Escapes `%`, `_` and `\` for a LIKE pattern used with `ESCAPE '\'`. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+/** A LIKE pattern for the text as a literal substring. */
+function substringPattern(text: string): string {
+  return `%${escapeLike(text)}%`;
 }
 
 /**
@@ -461,7 +466,7 @@ export class ReadOnlyNotesDb implements NotesReader {
         WHERE deleted_at IS NULL AND id <> ?1 AND markdown LIKE ?2 ESCAPE '\\'
         ORDER BY ${APP_ORDER}, updated_at DESC, id ASC`,
       target,
-      backlinkLikePattern(target),
+      substringPattern(target),
     );
     return rows
       .filter((row) => extractNoteLinks(String(row.markdown ?? "")).some((link) => link.id === target))

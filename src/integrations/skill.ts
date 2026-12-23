@@ -34,7 +34,7 @@ export const SKILL_MARKER =
 
 export const SKILL_DESCRIPTION =
   "Read, search, create, update, organize, and link Overnote notes (the floating Markdown notepad for macOS, also a Raycast extension) from the command line. " +
-  "Use when a task mentions Overnote, Raycast notes, a scratchpad or quick note, or reading, searching, appending to, " +
+  "Use when a task mentions Overnote, Raycast notes, a scratchpad or quick note, an overnote://note/... link, or reading, searching, appending to, " +
   "checking off, pinning, linking, or deleting a note.";
 
 export interface SkillInput {
@@ -80,6 +80,7 @@ const EXAMPLES: readonly (readonly [comment: string, line: string])[] = [
     "overnote-axi read current",
   ],
   ["", "overnote-axi read K9QW7Z --full"],
+  ["Read the note a link refers to", 'overnote-axi read "overnote://note/01JB8ZQ4M6T2X9VW3KD5RN7Q3K"'],
   [
     "Create a note: the title becomes its first line",
     'overnote-axi create --title "Trip ideas" --content "As of Oct 20."',

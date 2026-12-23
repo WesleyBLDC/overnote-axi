@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { noteDeeplink, openNotesDeeplink } from "../../src/domain/deeplink.js";
+import { noteLink } from "@overnote/core/text";
+
+import { OPEN_NOTES_LINK } from "../../src/domain/deeplink.js";
 import { axiError } from "../../src/errors.js";
 import { fakeContext, type FakeContext } from "../fixtures/fakes.js";
 import { lines, runCli } from "../fixtures/run-cli.js";
@@ -56,7 +58,7 @@ describe("open", () => {
     fake.fakes.store.helperRunning = false;
     expect((await open(fake)).code).toBe(0);
     expect((await open(fake, note.id)).code).toBe(0);
-    expect(fake.opened).toEqual([openNotesDeeplink(), noteDeeplink(note.id)]);
+    expect(fake.opened).toEqual([OPEN_NOTES_LINK, noteLink(note.id, "extension")]);
     expect(fake.fakes.writer.calls).toEqual([]);
   });
 

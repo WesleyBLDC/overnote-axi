@@ -107,7 +107,7 @@ export const command: CommandSpec = {
   ],
   notes: [
     "Without --permanent the note can be restored with recover for 60 days",
-    "--permanent needs the full 26 character id and does not accept current",
+    "--permanent needs the full 26 character id (or a link, which holds it) and does not accept current",
   ],
   examples: ["overnote-axi delete RN7Q3K", "overnote-axi delete 01JB8ZQ4M6T2X9VW3KD5RN7Q3K --permanent"],
   run: async (args, context) => {

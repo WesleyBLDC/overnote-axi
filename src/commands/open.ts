@@ -4,11 +4,11 @@
  * - else by starting Overnote.app when it is installed, then the same `window.show`;
  * - else through the Raycast extension's deeplink, which starts the extension's helper.
  */
-import { displayTitle } from "@overnote/core/text";
+import { displayTitle, noteLink } from "@overnote/core/text";
 
 import { ok, type CommandSpec } from "../command.js";
 import type { Context } from "../context.js";
-import { noteDeeplink, openNotesDeeplink } from "../domain/deeplink.js";
+import { OPEN_NOTES_LINK } from "../domain/deeplink.js";
 import type { NoteId } from "../domain/types.js";
 import { AxiError, axiError } from "../errors.js";
 import { renderDetail } from "../output/render.js";
@@ -48,7 +48,7 @@ async function waitForHelper(context: Context): Promise<void> {
 async function show(context: Context, id?: NoteId): Promise<void> {
   if ((await context.probeHelper()).state !== "running") {
     const app = context.findApp();
-    if (!app) return openDeeplink(context, id === undefined ? openNotesDeeplink() : noteDeeplink(id));
+    if (!app) return openDeeplink(context, id === undefined ? OPEN_NOTES_LINK : noteLink(id, "extension"));
     await context.openApp(app);
     await waitForHelper(context);
   }

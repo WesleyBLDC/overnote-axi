@@ -1,47 +1,30 @@
-/** `links <note>`. Outgoing note deeplinks and backlinks. */
+/** `links <note>`. The notes a note links to and the live notes linking back. */
 import { displayTitle } from "@overnote/core/text";
 
 import { ok, type CommandSpec } from "../command.js";
-import { extractNoteLinks } from "../domain/deeplink.js";
-import type { NoteId } from "../domain/types.js";
-import { column, joinBlocks, renderDetail, renderEmpty, renderHelp, renderRows } from "../output/render.js";
+import { joinBlocks, renderDetail, renderEmpty, renderHelp, renderRows } from "../output/render.js";
 import { resolveNote } from "../store/refs.js";
 import { summaryTitle } from "./note-columns.js";
+import { LINK_COLUMNS, outgoingLinks, readHint } from "./outgoing.js";
 import { NOTE_ARG } from "./shared.js";
-
-/** The title an outgoing link shows when its target no longer exists. */
-export const MISSING_TITLE = "(missing)";
-
-interface LinkRow {
-  id: NoteId;
-  title: string;
-}
-
-const LINK_COLUMNS = [column<LinkRow>("id", (row) => row.id), column<LinkRow>("title", (row) => row.title)];
 
 export const command: CommandSpec = {
   name: "links",
   positionals: [NOTE_ARG],
   flags: [],
-  notes: ["Backlinks are live notes whose markdown links to this note"],
+  notes: [
+    "A link to a note is overnote://note/<id>, or the older raycast://extensions/wesleybldc/overnote/... form",
+    "Backlinks are live notes whose markdown links to this note",
+  ],
   examples: ["overnote-axi links current"],
   run: async (args, context) => {
     const { note, outgoing, backlinks } = context.reader().snapshot((reader) => {
       const found = resolveNote(reader, args.positionals[0] ?? "", { allowTrashed: true, command: "links" });
-      const targets = extractNoteLinks(found.markdown).map((link): LinkRow => {
-        const target = reader.get(link.id);
-        return { id: link.id, title: target ? displayTitle(target) : MISSING_TITLE };
-      });
-      const sources = reader
-        .backlinks(found.id)
-        .map((source): LinkRow => ({ id: source.id, title: summaryTitle(source) }));
-      return { note: found, outgoing: targets, backlinks: sources };
+      const sources = reader.backlinks(found.id).map((source) => ({ id: source.id, title: summaryTitle(source) }));
+      return { note: found, outgoing: outgoingLinks(reader, found), backlinks: sources };
     });
 
-    const hints =
-      outgoing.length + backlinks.length > 0
-        ? ["overnote-axi read <id>"]
-        : [`overnote-axi link ${note.id} --into <other note>`];
+    const hints = [...readHint(outgoing, "the notes it links to"), ...readHint(backlinks, "the notes linking to it")];
     return ok(
       joinBlocks([
         renderDetail({
@@ -52,7 +35,7 @@ export const command: CommandSpec = {
         backlinks.length > 0
           ? renderRows("backlinks", backlinks, LINK_COLUMNS)
           : renderEmpty("backlinks", "0 notes link here"),
-        renderHelp(hints),
+        renderHelp(hints.length > 0 ? hints : [`overnote-axi link ${note.id} --into <other note>`]),
       ]),
     );
   },

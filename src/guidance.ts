@@ -9,7 +9,7 @@
  */
 
 export const HOME_HINTS: readonly string[] = [
-  "overnote-axi read <id>",
+  "overnote-axi read <id or overnote://note link>",
   'overnote-axi search "<text>"',
   'overnote-axi create --content "<markdown>"',
 ];
@@ -23,14 +23,16 @@ export const EMPTY_HOME_HINTS: readonly string[] = ['overnote-axi create --conte
  */
 export const NOTE_REF_HELP =
   "<note> is current (the note open in Overnote, else the newest note), a full id, title:<exact title>, " +
+  "a link to a note (overnote://note/<id>, or the older raycast://extensions/wesleybldc/overnote/... form), " +
   "or a unique id fragment of 6+ chars; prefer the last 6 chars of the id, since notes made close together share a prefix";
 
 /** The steps after `overnote-axi` itself, in the order an agent usually takes them. */
 export const WORKFLOW: readonly string[] = [
+  'An `overnote://note/<id>` link, wherever you find it, refers to an Overnote note, and so does the older `raycast://extensions/wesleybldc/overnote/toggle-notes?context=...` form: pass the whole link, in quotes, to `overnote-axi read "<link>"`',
   'Add to a note with `overnote-axi update <id> --content "<markdown>"`; `--prepend` inserts right after the title line, so the title stays, and `--top` puts the content above the title, which renames the note',
   'Check a task or fix a line with `overnote-axi edit <id> --old "<exact markdown>" --new "<markdown>"`; a retry of a whole line edit that already landed is a no-op',
   "Pass the `updatedAt` that `read` printed as `--expected-updated-at`, so a concurrent edit fails with `STALE_WRITE` instead of being overwritten",
-  "Link notes with `overnote-axi link <id> --into <other id>`",
+  "Link notes with `overnote-axi link <id> --into <other id>`; `read` lists the notes a note links to under `outgoing`, and `overnote-axi links <id>` adds the notes linking back",
 ];
 
 /** One list: every rule about what an agent may write, erase, or touch. */
@@ -62,7 +64,7 @@ export const FORMATTING: readonly string[] = [
   "Numbered lists only for steps or order, bullets otherwise, `- [ ]` tasks for things to do",
   "Bold only the few words a reader must see, never whole lines or headings",
   "`inline code` for commands, paths, ids, and keys; a fenced block with a language for anything multi line",
-  "Links as `[short label](url)`; reference another note with `overnote-axi link` (its deeplink) instead of copying its text",
+  "Links as `[short label](url)`; reference another note with the link `overnote-axi link <id>` prints instead of copying its text",
   "No tables or images: use a short list of `label: value` bullets",
   "Add updates as a dated section at the end (`## Oct 21: <what changed>`) or fix a line with `edit`; never rewrite a note to add one fact",
 ];
