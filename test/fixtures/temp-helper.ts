@@ -1,5 +1,5 @@
 /**
- * Starts the real OvernoteHelper headless against throwaway directories, for integration tests
+ * Starts the real OvernoteHelper headless against throwaway directories, for the lifecycle tests
  * (docs/DESIGN.md section 11). Everything lives in one fresh short `/tmp/onx-*` dir (a Unix
  * socket path must stay under 104 bytes on macOS): the support dir with its `notes.sqlite`, the
  * runtime dir (mode 0700, as the CLI insists) with the socket and pid file, an empty editor dir,
@@ -66,7 +66,7 @@ export function helperSchemaVersion(bin: string): number {
   return version;
 }
 
-/** The skip message integration suites print when helperBinary() is null. */
+/** The skip message the lifecycle tests print when helperBinary() is null. */
 export const HELPER_MISSING =
   "OvernoteHelper is not built: run `swift build -c release` in <overnote>/helper, or set OVERNOTE_HELPER_BIN";
 

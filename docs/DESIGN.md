@@ -605,14 +605,14 @@ results[2]{agent,file,change}:
   **Writing clean notes** is the `FORMATTING` list, the agent facing copy of the rules in Overnote's README section of the same name (linked from the skill): title first line, an `As of <Mon DD>.` line refreshed with `edit`, `##` sections, one blank line between blocks, short bullets, no tables or images, and dated sections appended at the end.
   It opens by scoping those rules to notes the agent creates and maintains: in a note the person wrote, the agent follows the existing layout.
   **Safety rules** is the single `SAFETY` list: append by default, `--replace` and `delete` only on request, the 60 day Recently Deleted window, `--permanent` only on an explicit request (no hint ever offers it), the open note warning, and no direct database access.
-  Besides the generated parts, `skill.ts` holds three hand written sections, each covered by `test/unit/skill.test.ts`:
-  - **Examples**: runnable invocations, each checked against a real command and the flags it declares.
+  Besides the generated parts, `skill.ts` holds three hand written sections:
+  - **Examples**: runnable invocations, each checked by `test/unit/skill.test.ts` against a real command and the flags it declares.
   - **Supported markdown**: the subset the Overnote editor stores, including what is lost (tables, images, HTML, toggle lists) and how deep to indent a nested item.
   - **Common errors**: the codes an agent most often meets and what to do, typed against `ErrorCode` so a renamed code fails typecheck.
 - **Invocation rule.** A skill can be present while the binary is not on `PATH`, so the committed `SKILL.md` uses the bare `overnote-axi` and tells the agent: if `command -v overnote-axi` fails, run `npm install -g .` in this repository, or use `node <repo>/dist/overnote-axi.js`.
   `setup skill` writes its installed copy with the command `hookCommand()` resolves, so a skill installed by setup always runs.
   That copy states the resolved command exactly once, near the top, as what `overnote-axi` stands for; every other line, the examples included, keeps the bare name, so a long node plus script path is never repeated.
-  No `npx` form of this CLI may appear until the npm name is published and owned (section 2); a unit test checks the generated skill and its installed form for it, and the staleness check keeps the committed file equal to the generated one.
+  No `npx` form of this CLI may appear until the npm name is published and owned (section 2); a unit test checks the generated skill for it, and the staleness check keeps the committed file equal to the generated one.
 - Install paths: `overnote-axi setup skill` installs for Claude Code only (`~/.claude/skills/overnote-axi/SKILL.md`; `--agent` other than `claude` is a usage error for `skill`).
   Other agents use `npx skills add WesleyBLDC/overnote-axi --skill overnote-axi` once the repository is public; that runs the skills installer, not this CLI.
 - The README presents the hook and the skill as two ways to get the same result; a user needs only one.
@@ -620,6 +620,7 @@ results[2]{agent,file,change}:
 ## 10. Performance budget
 
 Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0` floor on the same machine so the tests stay stable across hardware.
+The tests time only the hook `home` and a `read`; the other budgets are targets.
 
 | Path | Budget |
 |---|---|
@@ -641,21 +642,14 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 - **Never real notes, never real agent config.** Before any test runs, `test/setup.ts` points `OVERNOTE_SUPPORT_DIR`, `OVERNOTE_RUNTIME_DIR`, and `OVERNOTE_BACKUP_DIR` at nonexistent temp paths, and `HOME`, `XDG_CONFIG_HOME`, and `CODEX_HOME` at an empty temp home, then asserts that none of them lies under the real home (`os.userInfo().homedir`) or `/tmp/overnote-<uid>`; it removes that temp root after each test file, so a run leaves nothing in `$TMPDIR`.
   Fixtures pass every path they hand to the CLI through the same `assertIsolated()` (`test/fixtures/guard.ts`).
 - **Never the real app.** `test/setup.ts` sets `OVERNOTE_AXI_OPEN_CMD=/usr/bin/true` and points `OVERNOTE_APP_PATH` at a nonexistent path, so no test, and no CLI process a test spawns, runs `/usr/bin/open` on a `raycast://` URL or on Overnote.app, either of which would launch the real Overnote helper against the real database.
-- **Shared fakes.** `test/fixtures/fakes.ts` provides `FakeReader`, `FakeWriter`, and `fakeContext()` over one in-memory store, faithful to architecture §5 including conflicts, 404 and 409 errors, and an `afterUpdate` hook that simulates the open editor saving over a write.
-- **Unit** (`test/unit/`): TOON encoder against spec cases, argument parsing, rendering, the registry contract (every command loads a documented spec), note reference parsing, markdown composition, deeplink parsing, hook JSON merging on a temp `HOME`, skill generation.
-  Unit tests keep one test per real rule (safety checks, compose and edit loss checks, path resolution, trust checks, the output contract); behaviour a command, integration, or built binary test already covers is not repeated here.
-- **Read path** (`test/store/`): a fixture builder creates `notes.sqlite` with the schema of architecture §6 (version 1 or 2, the latter with `notes_fts` and its triggers) in a temp support dir, so ordering, folding, paging, counts, and backlinks are checked without the helper.
-  A higher `userVersion` on those tables, or a dropped column or table, covers the schema check of section 3.1.
-- **Commands** (`test/commands/`): each command runs through `main()` with `fakeContext()`, asserting exact TOON output, empty states, hints (including carried forward flags), error codes, and exit codes.
-- **Integration** (`test/integration/`): `test/fixtures/temp-helper.ts` starts the real `OvernoteHelper` (`OVERNOTE_HELPER_BIN`, default `<overnote>/helper/.build/release/OvernoteHelper`) with `--support-dir`, `--socket`, `--pid-file`, `--editor-dir` all in a fresh short `/tmp/onx-*` dir, `--headless`, and `OVERNOTE_BACKUP_DIR` in the same dir, then drives the CLI end to end: create, read back from SQLite, update with and without a conflict, edit, link, pin and move, delete, recover, empty trash.
-  When the binary is missing the suite skips with a clear message.
-- **Built binary** (`test/e2e/`): spawns `dist/overnote-axi.js` for `--version`, help, a read, and a write against the temp helper, `list` piped into a reader that closes early (exit 0, empty stderr), `home` against a socket that never answers, and the hook payload line count, and checks the timing budget against the `node -e 0` floor.
-  The harness (`test/e2e/binary.ts`) builds a private copy with `scripts/build.mjs --outdir <tmp>/dist`, so a concurrent `npm run build` never swaps the bundle under a running test, and every spawned process gets the isolated environment of `test/setup.ts`.
-  `lifecycle.test.ts` runs every command against the temp helper, `surface.test.ts` covers help, usage and data errors, links to notes, exit codes, empty states, and the helper failure modes.
-  `performance.test.ts` checks the budgets of section 10: load only ever adds time, so a path passes as soon as its fastest run is within budget of the fastest `node -e 0` sampled between its runs, and fails when 20 runs never are; on a machine so busy that `node -e 0` itself takes over 30 ms, the budgets grow in proportion.
-  `OVERNOTE_AXI_PERF_REPORT=1` prints the measured table.
-- `npm run check` (`scripts/check.mjs`) runs the Prettier format check, Oxlint, typecheck, the skill staleness check, the build, and the tests side by side, then the timing budgets alone; a step that passes prints one line, and lint errors and flaky tests count as failures.
-  `npm run check:fast` leaves out the build and `test/e2e/`.
+- **Keep it small.** One end to end check per command, plus tests for the rules that protect data, agent config, and the machine; no tests of wording or formatting variants.
+- **Built binary** (`test/e2e/`): `lifecycle.test.ts` runs every command of the built CLI against the real `OvernoteHelper`, started headless in a temp dir by `test/fixtures/temp-helper.ts` (skipped when the binary is missing).
+  `surface.test.ts` covers help, exit codes, a stopped or silent helper, an early closing pipe, and the hook payload.
+  `performance.test.ts` times the session hook `home` and a `read` on 1,000 notes.
+- **Write safety** (`test/commands/`): `safety.test.ts` covers stale writes, lossy rewrites, retries, the open note, and `--permanent` on the in-memory fakes of `test/fixtures/fakes.ts`, so it runs without the helper.
+  `open.test.ts` covers opening while nothing runs.
+- **Unit and read path** (`test/unit/`, `test/store/`): test isolation, hook, plugin, Codex config and skill files a person wrote, the socket trust checks, and small checks of the TOON encoder, argument and note reference parsing, and the read only database.
+- `npm run check` (`scripts/check.mjs`) runs the Prettier format check, Oxlint, typecheck, the skill staleness check, and the tests side by side, then the timing budgets alone.
 
 ## 12. Module map
 
@@ -699,7 +693,7 @@ Measured on the built `dist/` with Node 22 or later, relative to the `node -e 0`
 | `src/integrations/skill.ts` | Skill generation and install |
 | `scripts/*.mjs` | Overnote checkout link, esbuild bundle, skill build, the checks |
 | `test/fixtures/` | Isolation guard, shared fakes, `runCli`, database builder, temp helper, temp home |
-| `test/` | Unit, store, command, integration, and built binary tests (section 11) |
+| `test/` | Unit, store, command, and built binary tests (section 11) |
 
 ## 13. Open source
 

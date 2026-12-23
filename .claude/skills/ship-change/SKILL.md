@@ -16,8 +16,8 @@ description: Take an overnote-axi change from a branch to a merged pull request 
    - `docs/architecture/system-design.md` when where the CLI sits in the Overnote system changes; the Overnote repository holds the source of truth.
    - `AGENTS.md` when a rule changes or stops matching the code.
    - Never hand edit `skills/overnote-axi/SKILL.md`: change `src/integrations/skill.ts` or `src/guidance.ts` and run `npm run build:skill`.
-4. Use `npm run check:fast` while you work; `npm run check` must end with `all checks passed` before you publish.
-   It builds against the Overnote checkout behind `.overnote`; set `OVERNOTE_DIR` to a clean checkout when the sibling `overnote` has local changes.
+4. `npm run check` must end with `all checks passed` before you publish.
+   It runs against the Overnote checkout behind `.overnote`; set `OVERNOTE_DIR` to a clean checkout when the sibling `overnote` has local changes.
    Treat flaky or failing tests as defects.
 5. Commit as `WesleyBLDC <WesleyBLDC@users.noreply.github.com>`, with no co-author trailer.
 6. Publish the branch, then open the PR: `gh-axi pr create -R WesleyBLDC/overnote-axi --title "Area: summary" --body-file <file>`.

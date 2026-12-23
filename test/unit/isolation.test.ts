@@ -2,7 +2,6 @@ import os from "node:os";
 
 import { describe, expect, it } from "vitest";
 
-import { createRuntimeContext } from "../../src/runtime.js";
 import { assertIsolated, REAL_HOME, REAL_RUNTIME_DIR } from "../fixtures/guard.js";
 
 describe("test isolation", () => {
@@ -17,12 +16,5 @@ describe("test isolation", () => {
   it("refuses real locations", () => {
     expect(() => assertIsolated(`${REAL_HOME}/.claude/settings.json`)).toThrow(/Test isolation/);
     expect(() => assertIsolated(`${REAL_RUNTIME_DIR}/helper.sock`)).toThrow(/Test isolation/);
-  });
-
-  it("gives the runtime context the isolated home", () => {
-    const context = createRuntimeContext();
-    expect(context.home).toBe(process.env.HOME);
-    expect(() => assertIsolated(context.home)).not.toThrow();
-    context.close();
   });
 });

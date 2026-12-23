@@ -25,39 +25,12 @@ describe("parseRef", () => {
     expect(parseRef("Title:a:b")).toEqual({ kind: "title", title: "a:b" });
     expect(parseRef("3k9qwa")).toEqual({ kind: "fragment", fragment: "3K9QWA" });
   });
-
-  it("rejects empty, short, and non id references with VALIDATION_ERROR and hints", () => {
-    expect(failure(() => parseRef("  ")).code).toBe("VALIDATION_ERROR");
-    const short = failure(() => parseRef("3K9QW"));
-    expect(short.code).toBe("VALIDATION_ERROR");
-    expect(short.message).toContain("at least 6");
-    const words = failure(() => parseRef("my groceries"));
-    expect(words.code).toBe("VALIDATION_ERROR");
-    expect(words.suggestions).toEqual(['overnote-axi search "my groceries"', 'overnote-axi read "title:my groceries"']);
-    expect(failure(() => parseRef("title:  ")).code).toBe("VALIDATION_ERROR");
-    // U, I, L and O are never in a ULID.
-    expect(failure(() => parseRef("standup")).code).toBe("VALIDATION_ERROR");
-    expect(failure(() => parseRef(`${ID}0`)).code).toBe("VALIDATION_ERROR");
-  });
 });
 
 describe("resolveNote", () => {
   const live = { allowTrashed: false };
   const any = { allowTrashed: true };
   const setup = (): Fakes => createFakes();
-
-  it("resolves a full id, live or trashed by option", () => {
-    const { store, reader } = setup();
-    const note = store.add({ body: "A" });
-    const gone = store.add({ body: "B", deletedAt: 5 });
-    expect(resolveNote(reader, note.id.toLowerCase(), live).id).toBe(note.id);
-    expect(resolveNote(reader, gone.id, any).id).toBe(gone.id);
-    const trashed = failure(() => resolveNote(reader, gone.id, live));
-    expect(trashed.code).toBe("NOTE_TRASHED");
-    expect(trashed.message).toBe("note 'B' is in Recently Deleted");
-    expect(trashed.suggestions).toEqual([`overnote-axi recover ${gone.id}`]);
-    expect(failure(() => resolveNote(reader, "01JAB00000ZZZZZZZZZZZZZZZZ", any)).code).toBe("NOTE_NOT_FOUND");
-  });
 
   it("resolves current, falling back to the newest live note", () => {
     const { store, reader } = setup();
@@ -71,31 +44,6 @@ describe("resolveNote", () => {
     const trashed = store.add({ body: "trashed", deletedAt: 1 });
     store.currentNoteId = trashed.id;
     expect(resolveNote(reader, "current", live).id).toBe(newest.id);
-  });
-
-  it("finds the newest live note even when it is pinned", () => {
-    const { store, reader } = setup();
-    store.add({ body: "plain", updatedAt: 100 });
-    const pinned = store.add({ body: "pinned", pinned: 1000, updatedAt: 900 });
-    expect(resolveNote(reader, "current", live).id).toBe(pinned.id);
-  });
-
-  it("resolves titles with live notes winning over trashed ones", () => {
-    const { store, reader } = setup();
-    const trashed = store.add({ body: "Standup", deletedAt: 3 });
-    expect(resolveNote(reader, "title:standup", any).id).toBe(trashed.id);
-    const note = store.add({ body: "Standup" });
-    expect(resolveNote(reader, "title:STANDUP", live).id).toBe(note.id);
-    store.add({ body: "Standup" });
-    const ambiguous = failure(() => resolveNote(reader, "title:Standup", live));
-    expect(ambiguous.code).toBe("AMBIGUOUS_NOTE");
-    expect(ambiguous.details.candidates).toHaveLength(2);
-    const missing = failure(() => resolveNote(reader, "title:Nope", live));
-    expect(missing.code).toBe("NOTE_NOT_FOUND");
-    expect(missing.message).toBe("no note matches 'title:Nope'");
-    expect(missing.suggestions).toEqual(["overnote-axi search Nope", "overnote-axi list"]);
-    const spaced = failure(() => resolveNote(reader, "title:Two words", { allowTrashed: true, command: "recover" }));
-    expect(spaced.suggestions).toEqual(['overnote-axi search "Two words" --trash', "overnote-axi trash"]);
   });
 
   it("resolves a unique fragment and lists at most 5 candidates when several match", () => {

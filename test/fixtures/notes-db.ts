@@ -41,56 +41,10 @@ CREATE INDEX notes_browse_order ON notes (deleted_at, pinned, last_accessed_at D
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 `;
 
-/**
- * Schema version 2: version 1 plus the additive parts, verbatim from overnote
- * docs/architecture.md section 6 (generated sort columns, paging indexes, the trigram FTS table
- * and its three sync triggers).
- */
-export const SCHEMA_V2 = `
-ALTER TABLE notes ADD COLUMN sort_pin_group    INTEGER GENERATED ALWAYS AS (pinned IS NULL) VIRTUAL;
-ALTER TABLE notes ADD COLUMN sort_pin_key      REAL GENERATED ALWAYS AS (COALESCE(pinned, 0.0)) VIRTUAL;
-ALTER TABLE notes ADD COLUMN sort_updated_neg  INTEGER GENERATED ALWAYS AS (-updated_at) VIRTUAL;
-ALTER TABLE notes ADD COLUMN sort_accessed_neg INTEGER GENERATED ALWAYS AS (-COALESCE(last_accessed_at, -1)) VIRTUAL;
-CREATE INDEX notes_list_page    ON notes (deleted_at, sort_pin_group, sort_pin_key, sort_updated_neg, id);
-CREATE INDEX notes_browse_page  ON notes (deleted_at, sort_pin_group, sort_pin_key, sort_accessed_neg, id);
-CREATE VIRTUAL TABLE notes_fts USING fts5(id UNINDEXED, title_fold, text_fold, tokenize = 'trigram');
-CREATE TRIGGER notes_fts_after_insert AFTER INSERT ON notes BEGIN
-  INSERT INTO notes_fts (id, title_fold, text_fold) VALUES (NEW.id, NEW.title_fold, NEW.text_fold);
-END;
-CREATE TRIGGER notes_fts_after_update AFTER UPDATE OF title_fold, text_fold ON notes BEGIN
-  DELETE FROM notes_fts WHERE id = OLD.id;
-  INSERT INTO notes_fts (id, title_fold, text_fold) VALUES (NEW.id, NEW.title_fold, NEW.text_fold);
-END;
-CREATE TRIGGER notes_fts_after_delete AFTER DELETE ON notes BEGIN
-  DELETE FROM notes_fts WHERE id = OLD.id;
-END;
-`;
-
-/** Overnote's schema 3 migration (helper Migrations.swift): the stored word count and one paging index per sort. */
-const SCHEMA_V3 = `
-ALTER TABLE notes ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE notes ADD COLUMN sort_created_neg INTEGER GENERATED ALWAYS AS (-created_at) VIRTUAL;
-ALTER TABLE notes ADD COLUMN sort_words_neg INTEGER GENERATED ALWAYS AS (-word_count) VIRTUAL;
-ALTER TABLE notes ADD COLUMN sort_title TEXT GENERATED ALWAYS AS (
-  CASE WHEN title_fold = '' THEN 'untitled' ELSE substr(title_fold, 1, 100) END) VIRTUAL;
-DROP INDEX notes_browse_order;
-DROP INDEX notes_browse_page;
-CREATE INDEX notes_opened_page   ON notes (deleted_at, sort_accessed_neg, id);
-CREATE INDEX notes_modified_page ON notes (deleted_at, sort_updated_neg, id);
-CREATE INDEX notes_created_page  ON notes (deleted_at, sort_created_neg, id);
-CREATE INDEX notes_title_page    ON notes (deleted_at, sort_title, id);
-CREATE INDEX notes_length_page   ON notes (deleted_at, sort_words_neg, id);
-`;
-
 export const EMPTY_DOC = JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] });
 
 export interface NotesDbOptions {
-  /**
-   * The schema to build: 1, 2 (adds the sort columns, paging indexes and FTS), or 3 (adds the word
-   * count and one paging index per sort, as Overnote 0.6.0 writes); default 1.
-   */
-  schema?: 1 | 2 | 3;
-  /** `PRAGMA user_version`; default is `schema`. Set it higher to build a newer schema, or 0 for the refused case. */
+  /** `PRAGMA user_version`; default 1. Set it higher to build a newer schema. */
   userVersion?: number;
   /** Leave the schema out (an empty SQLite file that is not an Overnote database). */
   noSchema?: boolean;
@@ -115,13 +69,8 @@ export class NotesDbFixture {
     const { DatabaseSync } = loadSqlite();
     this.db = new DatabaseSync(this.database);
     this.db.exec("PRAGMA journal_mode = WAL");
-    const schema = options.schema ?? 1;
-    if (!options.noSchema) {
-      this.db.exec(SCHEMA_V1);
-      if (schema >= 2) this.db.exec(SCHEMA_V2);
-      if (schema >= 3) this.db.exec(SCHEMA_V3);
-    }
-    this.db.exec(`PRAGMA user_version = ${Math.trunc(options.userVersion ?? schema)}`);
+    if (!options.noSchema) this.db.exec(SCHEMA_V1);
+    this.db.exec(`PRAGMA user_version = ${Math.trunc(options.userVersion ?? 1)}`);
   }
 
   /** Environment that points the CLI at this support dir. */

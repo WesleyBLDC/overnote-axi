@@ -3,7 +3,7 @@
  * for the built CLI at `<root>/pkg/dist/overnote-axi.js`, so `resolveProgram()` accepts it.
  * Every path goes through assertIsolated(), so a test can never reach real agent config.
  */
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,12 +16,10 @@ export interface TempHome {
   xdgConfigHome: string;
   /** The stand-in `dist/overnote-axi.js`. */
   binPath: string;
-  /** A directory that is on no PATH until a test links the bin into it with linkOnPath(). */
+  /** The only PATH directory of `env`; it is empty. */
   binDir: string;
   /** The environment a Context built for this home uses. */
   env: Record<string, string>;
-  /** Puts an executable `overnote-axi` symlink to `target` (default binPath) in binDir. */
-  linkOnPath(target?: string): string;
   remove(): void;
 }
 
@@ -48,12 +46,6 @@ export function tempHome(): TempHome {
     binPath,
     binDir,
     env: { HOME: home, CODEX_HOME: codexHome, XDG_CONFIG_HOME: xdgConfigHome, PATH: binDir },
-    linkOnPath(target = binPath) {
-      const link = path.join(binDir, "overnote-axi");
-      rmSync(link, { force: true });
-      symlinkSync(target, link);
-      return link;
-    },
     remove() {
       rmSync(root, { recursive: true, force: true });
     },

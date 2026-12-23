@@ -109,8 +109,7 @@ npm run typecheck
 npm run build       # dist/overnote-axi.js plus lazily loaded chunks
 npm run format      # Prettier, the whole repo (Markdown excluded)
 npm run lint        # Oxlint, correctness rules
-npm run check:fast  # the everyday loop: format, lint, types, skill staleness, and all but the built binary tests
-npm run check       # everything, before a pull request: also the build, the built binary, and the timing budgets
+npm run check       # before a pull request: format, lint, types, skill staleness, tests, and timing
 ```
 
 Claude Code sessions opened in this repo format every file they edit with Prettier, worktrees included, through `.claude/hooks/format.sh`.
