@@ -1,5 +1,5 @@
 /**
- * Starts the real OvernoteHelper headless against throwaway directories, for integration tests
+ * Starts the real OvernoteHelper headless against throwaway directories, for the lifecycle tests
  * (docs/DESIGN.md section 11). Everything lives in one fresh short `/tmp/onx-*` dir (a Unix
  * socket path must stay under 104 bytes on macOS): the support dir with its `notes.sqlite`, the
  * runtime dir (mode 0700, as the CLI insists) with the socket and pid file, an empty editor dir,
@@ -7,9 +7,8 @@
  * assertIsolated() before the helper starts, so it can never open the real database or listen
  * beside the real helper.
  *
- * The binary is `OVERNOTE_HELPER_BIN`, else `<overnote checkout>/helper/.build/release/OvernoteHelper`
- * through the `.overnote` link. When it is missing, `helperBinary()` returns null and suites
- * skip with `HELPER_MISSING`, instead of failing on a machine without a Swift build.
+ * The binary is `OVERNOTE_HELPER_BIN`, else `<overnote checkout>/assets/bin/OvernoteHelper` through the
+ * `.overnote` link.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants, chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -20,7 +19,7 @@ import { RpcClient, type MethodParams, type MethodResult, type SocketMethod } fr
 import { assertIsolated } from "./guard.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-export const DEFAULT_HELPER_BIN = path.join(REPO_ROOT, ".overnote", "helper", ".build", "release", "OvernoteHelper");
+export const DEFAULT_HELPER_BIN = path.join(REPO_ROOT, ".overnote", "assets", "bin", "OvernoteHelper");
 
 /** How long the helper may take to answer its first ping (a cold start on a slow machine). */
 const START_TIMEOUT_MS = 10_000;
@@ -28,15 +27,17 @@ const START_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
 const POLL_MS = 25;
 
-/** The binary the fixture runs, or null when it is not built (or not executable). */
-export function helperBinary(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
-  const candidate = env.OVERNOTE_HELPER_BIN?.trim() ? path.resolve(env.OVERNOTE_HELPER_BIN) : DEFAULT_HELPER_BIN;
+/** The helper to test against. A missing one fails the tests: skipping them would hide most of the coverage. */
+export function helperBinary(): string {
+  const bin = process.env.OVERNOTE_HELPER_BIN || DEFAULT_HELPER_BIN;
   try {
-    accessSync(candidate, constants.X_OK);
-    return lstatSync(realpathSync(candidate)).isFile() ? candidate : null;
+    accessSync(bin, constants.X_OK);
   } catch {
-    return null;
+    throw new Error(
+      `${bin} is missing: run \`npm run build:helper\` in the Overnote checkout, or set OVERNOTE_HELPER_BIN`,
+    );
   }
+  return bin;
 }
 
 const schemaVersions = new Map<string, number>();
@@ -65,10 +66,6 @@ export function helperSchemaVersion(bin: string): number {
   schemaVersions.set(bin, version);
   return version;
 }
-
-/** The skip message integration suites print when helperBinary() is null. */
-export const HELPER_MISSING =
-  "OvernoteHelper is not built: run `swift build -c release` in <overnote>/helper, or set OVERNOTE_HELPER_BIN";
 
 export interface TempHelperOptions {
   /** Enables the helper's `test.*` socket methods (for example `test.events`). */
@@ -131,11 +128,10 @@ function makePrivateDir(dir: string): void {
 
 /**
  * Starts a fresh helper and waits until it answers `system.ping`. Throws when the binary is
- * missing (check helperBinary() first) or the helper exits or stays silent during startup.
+ * missing or the helper exits or stays silent during startup.
  */
 export async function startTempHelper(options: TempHelperOptions = {}): Promise<TempHelper> {
   const bin = helperBinary();
-  if (bin === null) throw new Error(HELPER_MISSING);
 
   // realpath: /tmp is a symlink to /private/tmp on macOS, and the CLI lstats the real path.
   const root = realpathSync(mkdtempSync("/tmp/onx-"));

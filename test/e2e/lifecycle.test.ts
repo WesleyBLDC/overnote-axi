@@ -11,18 +11,10 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  HELPER_MISSING,
-  helperBinary,
-  helperSchemaVersion,
-  startTempHelper,
-  type TempHelper,
-} from "../fixtures/temp-helper.js";
+import { helperBinary, helperSchemaVersion, startTempHelper, type TempHelper } from "../fixtures/temp-helper.js";
 import { buildBinary, runBinary, type BuiltBinary, type RunOptions, type RunResult } from "./binary.js";
 
-const available = helperBinary() !== null;
-const schema = () => helperSchemaVersion(helperBinary()!);
-const title = "the built binary against the real helper";
+const schema = () => helperSchemaVersion(helperBinary());
 
 /** The first full id a block printed under `label`. */
 function idAfter(out: string, label = "id"): string {
@@ -31,7 +23,7 @@ function idAfter(out: string, label = "id"): string {
   return match[1];
 }
 
-describe.skipIf(!available)(available ? title : `${title} (skipped: ${HELPER_MISSING})`, () => {
+describe("the built binary against the real helper", () => {
   let helper: TempHelper;
   let binary: BuiltBinary;
 

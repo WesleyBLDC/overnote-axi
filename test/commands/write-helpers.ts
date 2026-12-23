@@ -12,8 +12,6 @@ import { runCli } from "../fixtures/run-cli.js";
 export interface Run {
   code: number;
   out: string;
-  slept: number[];
-  opened: string[];
 }
 
 export interface Harness {
@@ -34,9 +32,9 @@ export function harness(): Harness {
   return {
     fakes,
     async run(argv, overrides = {}) {
-      const { context, slept, opened } = fakeContext(overrides, fakes);
+      const { context } = fakeContext(overrides, fakes);
       const { code, out } = await runCli(argv, context);
-      return { code, out, slept, opened };
+      return { code, out };
     },
     seed(markdown, extra = {}) {
       return fakes.store.add({ ...converter.fromMarkdown(markdown), ...extra });

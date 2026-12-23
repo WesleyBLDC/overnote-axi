@@ -1,6 +1,6 @@
 /**
- * In-memory NotesReader and NotesWriter for command tests (test/commands/), shared by the read
- * and write command tests. Both views sit on one FakeStore, so a write is visible to the next read just
+ * In-memory NotesReader and NotesWriter for command tests (test/commands/).
+ * Both views sit on one FakeStore, so a write is visible to the next read just
  * as it is through the helper and SQLite. Behavior follows overnote docs/architecture.md
  * section 5, and the writer throws the AxiErrors that src/helper/notes-writer.ts translates to:
  *
@@ -11,8 +11,7 @@
  * - `update` with a stale `expectedUpdatedAt`: `{ status: "conflict", note }`, nothing written.
  * - `duplicate` with content stores that content verbatim as the copy, else the source's.
  *
- * Tests steer edge cases with `failNext(method, error)`, `helperRunning = false`, and
- * `afterUpdate` (for example to simulate the open editor saving over a write).
+ * Tests steer edge cases with `failNext(method, error)` and `helperRunning = false`.
  */
 import { displayTitle, fold } from "@overnote/core/text";
 
@@ -68,8 +67,6 @@ export class FakeStore {
   clock = 1_792_000_000_000;
   private counter = 0;
   private failures = new Map<string, AxiError>();
-  /** Called after every successful content update, with the stored note. */
-  afterUpdate?: (note: Note, store: FakeStore) => void;
 
   now(): number {
     this.clock += 1000;
@@ -315,7 +312,6 @@ export class FakeWriter implements NotesWriter {
     Object.assign(note, content);
     if (caretPosition !== undefined) note.caretPosition = caretPosition;
     if (Object.keys(content).length > 0) note.updatedAt = Math.max(this.store.now(), note.updatedAt + 1);
-    this.store.afterUpdate?.(note, this.store);
     return { status: "ok", note: { ...note } };
   }
 

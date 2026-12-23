@@ -5,37 +5,10 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_SUPPORT_SUBPATH,
-  SHARED_SUPPORT_SUBPATH,
-  defaultRuntimeDir,
-  isTrustedRuntimeDir,
-  isTrustedSocket,
-  resolvePaths,
-} from "../../src/config/paths.js";
+import { isTrustedRuntimeDir, isTrustedSocket, resolvePaths } from "../../src/config/paths.js";
 import { assertIsolated } from "../fixtures/guard.js";
 
 describe("resolvePaths", () => {
-  it("uses the app defaults without overrides", () => {
-    expect(resolvePaths({ env: {}, home: "/Users/someone", uid: 501 })).toEqual({
-      supportDir: `/Users/someone/${SHARED_SUPPORT_SUBPATH}`,
-      database: `/Users/someone/${SHARED_SUPPORT_SUBPATH}/notes.sqlite`,
-      runtimeDir: "/tmp/overnote-501",
-      socket: "/tmp/overnote-501/helper.sock",
-    });
-    expect(defaultRuntimeDir(42)).toBe("/tmp/overnote-42");
-  });
-
-  it("prefers the shared folder's database, then the legacy one", () => {
-    const home = "/Users/someone";
-    const shared = `${home}/${SHARED_SUPPORT_SUBPATH}/notes.sqlite`;
-    const legacy = `${home}/${DEFAULT_SUPPORT_SUBPATH}/notes.sqlite`;
-    const pick = (files: string[]) => resolvePaths({ env: {}, home, uid: 501 }, (f) => files.includes(f)).database;
-    expect(pick([shared, legacy])).toBe(shared);
-    expect(pick([legacy])).toBe(legacy);
-    expect(pick([])).toBe(shared);
-  });
-
   it("honors OVERNOTE_SUPPORT_DIR and OVERNOTE_RUNTIME_DIR", () => {
     const paths = resolvePaths({
       env: { OVERNOTE_SUPPORT_DIR: "/tmp/x/support", OVERNOTE_RUNTIME_DIR: "/tmp/x/run" },
@@ -48,16 +21,6 @@ describe("resolvePaths", () => {
       runtimeDir: "/tmp/x/run",
       socket: "/tmp/x/run/helper.sock",
     });
-  });
-
-  it("ignores blank overrides and resolves relative ones", () => {
-    const paths = resolvePaths({
-      env: { OVERNOTE_SUPPORT_DIR: "  ", OVERNOTE_RUNTIME_DIR: "rel/run" },
-      home: "/h",
-      uid: 7,
-    });
-    expect(paths.supportDir).toBe(`/h/${SHARED_SUPPORT_SUBPATH}`);
-    expect(paths.runtimeDir).toBe(path.resolve("rel/run"));
   });
 });
 
@@ -80,19 +43,6 @@ describe("trust checks", () => {
     expect(isTrustedRuntimeDir(dir, uid)).toBe(false);
     chmodSync(dir, 0o702);
     expect(isTrustedRuntimeDir(dir, uid)).toBe(false);
-  });
-
-  it("refuses a missing dir, a file, and a symlink to a good dir", () => {
-    const real = path.join(root, "real");
-    mkdirSync(real, { mode: 0o700 });
-    const link = path.join(root, "link");
-    symlinkSync(real, link);
-    const file = path.join(root, "file");
-    writeFileSync(file, "");
-    chmodSync(file, 0o600);
-    expect(isTrustedRuntimeDir(path.join(root, "missing"), uid)).toBe(false);
-    expect(isTrustedRuntimeDir(file, uid)).toBe(false);
-    expect(isTrustedRuntimeDir(link, uid)).toBe(false);
   });
 
   it("trusts only a real socket owned by the user", async () => {

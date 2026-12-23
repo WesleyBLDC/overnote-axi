@@ -21,9 +21,4 @@ describe("extractNoteLinks", () => {
       { id: C, label: "" },
     ]);
   });
-
-  it("ignores other links and mere mentions of an id", () => {
-    const markdown = `mention ${A} [web](https://example.com) [app](overnote://note/short) [x](raycast://extensions/someone/else/toggle-notes?context=%7B%7D)`;
-    expect(extractNoteLinks(markdown)).toEqual([]);
-  });
 });

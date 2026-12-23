@@ -20,7 +20,8 @@
 - Every command module declares its flags in its `CommandSpec`; do not parse argv by hand.
 - Prettier formats every file it supports (Markdown excluded); Claude Code's hook (`.claude/hooks/format.sh`) formats each edited file, worktrees included, and other agents run `npx prettier --write <files>`.
 - Prose (docs, comments, messages, help text): never use dashes as punctuation (hyphens inside compound words are fine), and put each sentence of a long Markdown file on its own line.
-- Run `npm run check:fast` while you work; `npm run check` must pass before a pull request; treat lint errors, failing tests, and flaky tests as defects.
+- `npm run check` must pass before a pull request; treat lint errors, failing tests, and flaky tests as defects.
+- Test lightly: one end to end check per command, plus tests for the rules that protect data, agent config, and the machine (docs/DESIGN.md section 11).
 - `main` only moves through a merged pull request: work on a branch and open one; never push to `main` or force push.
   To catch up with `main`, merge `origin/main` into the branch rather than rebasing a pushed branch.
 - Clean room: reuse code only from the public Overnote repository.

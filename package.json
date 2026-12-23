@@ -47,13 +47,10 @@
     "prepack": "OVERNOTE_REQUIRE_CLEAN=1 npm run build && node scripts/build-skill.mjs --check",
     "pretest": "node scripts/link-overnote.mjs",
     "test": "vitest run",
-    "test:watch": "vitest",
     "pretypecheck": "node scripts/link-overnote.mjs",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check.mjs",
-    "check:fast": "node scripts/check.mjs --fast",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
     "lint": "oxlint --deny-warnings"
   },
   "devDependencies": {
