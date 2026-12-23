@@ -113,7 +113,7 @@ npm run check:fast  # the everyday loop: format, lint, types, skill staleness, a
 npm run check       # everything, before a pull request: also the build, the built binary, and the timing budgets
 ```
 
-Claude Code sessions opened in this repo format every file they edit with Prettier, through the hook in `.claude/settings.json`.
+Claude Code sessions opened in this repo format every file they edit with Prettier, worktrees included, through `.claude/hooks/format.sh`.
 
 The integration tests start the real Overnote helper headless in a temp directory when `../overnote/helper/.build/release/OvernoteHelper` exists, and skip otherwise.
 The build records the Overnote commit it bundled (shown by `overnote-axi status`) and writes `dist/THIRD_PARTY_LICENSES.txt` with the license of every bundled package.
