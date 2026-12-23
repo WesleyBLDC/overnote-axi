@@ -10,7 +10,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { COMMANDS } from "../../src/registry.js";
-import { VERSION } from "../../src/version.js";
+import manifest from "../../package.json" with { type: "json" };
 import { assertIsolated } from "../fixtures/guard.js";
 import { createNotesDb, type NotesDbFixture } from "../fixtures/notes-db.js";
 import { buildBinary, outputLines, runBinary, runIntoHead, type BuiltBinary } from "./binary.js";
@@ -29,7 +29,11 @@ afterAll(() => {
 
 describe("the built binary", () => {
   it("prints its version, and help for every command from its own chunk", async () => {
-    expect(await runBinary(binary, ["--version"])).toMatchObject({ code: 0, stdout: `${VERSION}\n`, stderr: "" });
+    expect(await runBinary(binary, ["--version"])).toMatchObject({
+      code: 0,
+      stdout: `${manifest.version}\n`,
+      stderr: "",
+    });
     const helps = await Promise.all(COMMANDS.map((entry) => runBinary(binary, [entry.name, "--help"])));
     for (const [index, result] of helps.entries()) {
       expect(result).toMatchObject({ code: 0, stderr: "" });
